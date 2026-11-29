@@ -25,9 +25,31 @@ class WeightedScoreCalculatorTest {
     }
 
     @Test void classificationAffinityUsesAbcAndXyz() {
-        assertEquals(1.0, score("A", "X", null, "10", "1", "2").classification(), 1e-12);
-        assertEquals(1.0, score("C", "X", null, "90", "1", "2").classification(), 1e-12);
-        assertEquals(1.0, score("B", "Z", null, "40", "1", "2").classification(), 1e-12);
+        String[] xyz = {"X", "Y", "Z"};
+        String[][] targetDistances = {{"10", "10", "10"}, {"50", "45", "40"}, {"90", "85", "80"}};
+        String[] abc = {"A", "B", "C"};
+        double[][] middleExpected = {{0.5, 0.4875, 0.475}, {0.9, 0.85, 0.8}, {0.76, 0.8, 0.84}};
+        for (int i = 0; i < abc.length; i++) {
+            for (int j = 0; j < xyz.length; j++) {
+                assertEquals(1.0, score(abc[i], xyz[j], null, targetDistances[i][j], "1", "2").classification(), 1e-12);
+                assertEquals(middleExpected[i][j], score(abc[i], xyz[j], null, "60", "1", "2").classification(), 1e-12);
+            }
+        }
+        // Check every adjacent interval, including both sides of each affinity target.
+        for (String aXyz : xyz) {
+            for (String cXyz : xyz) {
+                for (int distance = 10; distance < 110; distance++) {
+                    String near = Integer.toString(distance);
+                    String far = Integer.toString(distance + 1);
+                    double aDelta = score("A", aXyz, null, near, "1", "2").total()
+                            - score("A", aXyz, null, far, "1", "2").total();
+                    double cDelta = score("C", cXyz, null, near, "1", "2").total()
+                            - score("C", cXyz, null, far, "1", "2").total();
+                    assertTrue(aDelta > 0);
+                    assertTrue(aDelta > Math.abs(cDelta));
+                }
+            }
+        }
         assertEquals(0.95, score("B", "Z", null, "45", "1", "2").classification(), 1e-12);
     }
 

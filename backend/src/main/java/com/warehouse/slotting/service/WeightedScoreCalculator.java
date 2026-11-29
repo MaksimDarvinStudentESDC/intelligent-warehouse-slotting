@@ -6,7 +6,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.Objects;
 
-/** Pure calculation for weighted_score v1.0. Inputs are already hard-constraint-feasible. */
+/** Pure calculation for weighted_score (ABC/XYZ affinity). Inputs are already hard-constraint-feasible. */
 public final class WeightedScoreCalculator {
 
     private final WeightedScoreConfig config;
@@ -70,21 +70,28 @@ public final class WeightedScoreCalculator {
         if (classificationMissing) {
             c = 0.5;
         } else {
-            double target = switch (abcClass.toUpperCase(java.util.Locale.ROOT)) {
+            String abc = abcClass.toUpperCase(java.util.Locale.ROOT);
+            double target = switch (abc) {
                 case "A" -> 1.0;
                 case "B" -> 0.6;
                 case "C" -> 0.2;
                 default -> throw new IllegalArgumentException("Invalid ABC class");
             };
-            if (xyzClass != null && !xyzClass.isBlank()) {
-                target += switch (xyzClass.toUpperCase(java.util.Locale.ROOT)) {
-                    case "X" -> 0.0;
-                    case "Y" -> 0.05;
-                    case "Z" -> 0.10;
-                    default -> throw new IllegalArgumentException("Invalid XYZ class");
-                };
-            }
-            c = clamp(1.0 - Math.abs(d - Math.min(1.0, target)));
+            double variability = xyzClass == null || xyzClass.isBlank() ? 0.0 :
+                    switch (xyzClass.toUpperCase(java.util.Locale.ROOT)) {
+                        case "X" -> 0.0;
+                        case "Y" -> 0.05;
+                        case "Z" -> 0.10;
+                        default -> throw new IllegalArgumentException("Invalid XYZ class");
+                    };
+            // A retains the nearest target; variability penalizes intermediate accessibility.
+            // C has a flatter affinity curve, reducing distance sensitivity.
+            c = clamp(switch (abc) {
+                case "A" -> d - variability * d * (1.0 - d);
+                case "B" -> 1.0 - Math.abs(d - (target + variability));
+                case "C" -> 1.0 - 0.8 * Math.abs(d - (target + variability));
+                default -> throw new IllegalArgumentException("Invalid ABC class");
+            });
         }
 
         boolean expiryUnknown = expiryDate == null;
