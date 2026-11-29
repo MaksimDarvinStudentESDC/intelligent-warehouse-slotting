@@ -35,8 +35,10 @@ class RecommendationServiceTest {
 
     @BeforeEach
     void setUp() {
+        var configProvider = mock(WeightedScoreConfigProvider.class);
+        lenient().when(configProvider.loadDefault()).thenReturn(WeightedScoreConfig.defaults());
         service = new RecommendationService(batches, locations, constraints,
-                List.of(new NearestFeasibleStrategy(), new WeightedScoreStrategy(new LatestProductClassificationRepository(jdbc))));
+                List.of(new NearestFeasibleStrategy(), new WeightedScoreStrategy(new LatestProductClassificationRepository(jdbc), configProvider)));
     }
 
     private Location location(long id, int distance, int freeVolume) {

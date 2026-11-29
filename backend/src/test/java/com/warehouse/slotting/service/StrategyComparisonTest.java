@@ -27,7 +27,9 @@ class StrategyComparisonTest {
     void setUp() {
         nearest = new NearestFeasibleStrategy();
         classifications = mock(LatestProductClassificationRepository.class);
-        weighted = new WeightedScoreStrategy(classifications);
+        var configProvider = mock(WeightedScoreConfigProvider.class);
+        when(configProvider.loadDefault()).thenReturn(WeightedScoreConfig.defaults());
+        weighted = new WeightedScoreStrategy(classifications, configProvider);
         batch = mock(Batch.class);
         product = mock(Product.class);
         Warehouse warehouse = mock(Warehouse.class);

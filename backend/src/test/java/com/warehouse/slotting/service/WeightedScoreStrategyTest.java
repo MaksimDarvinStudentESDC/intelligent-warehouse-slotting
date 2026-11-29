@@ -24,7 +24,9 @@ class WeightedScoreStrategyTest {
     @BeforeEach
     void setUp() {
         classification = mock(LatestProductClassificationRepository.class);
-        strategy = new WeightedScoreStrategy(classification);
+        var configProvider = mock(WeightedScoreConfigProvider.class);
+        when(configProvider.loadDefault()).thenReturn(WeightedScoreConfig.defaults());
+        strategy = new WeightedScoreStrategy(classification, configProvider);
         Warehouse warehouse = mock(Warehouse.class);
         Product product = mock(Product.class);
         batch = mock(Batch.class);

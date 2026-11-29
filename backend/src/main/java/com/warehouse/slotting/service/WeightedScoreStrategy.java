@@ -19,10 +19,12 @@ import static com.warehouse.slotting.service.RankingStrategy.distance;
 @Component
 public class WeightedScoreStrategy implements RankingStrategy {
     private final LatestProductClassificationRepository classification;
-    private final WeightedScoreCalculator calculator = new WeightedScoreCalculator();
+    private final WeightedScoreConfigProvider configProvider;
 
-    public WeightedScoreStrategy(LatestProductClassificationRepository classification) {
+    public WeightedScoreStrategy(LatestProductClassificationRepository classification,
+                                 WeightedScoreConfigProvider configProvider) {
         this.classification = classification;
+        this.configProvider = configProvider;
     }
 
     @Override
@@ -46,6 +48,7 @@ public class WeightedScoreStrategy implements RankingStrategy {
         if (scorable.isEmpty()) {
             return List.of();
         }
+        var calculator = new WeightedScoreCalculator(configProvider.loadDefault());
         var bounds = WeightedScoreCalculator.bounds(scorable.stream()
                 .map(l -> distance(l, flow)).toList());
 

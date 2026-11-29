@@ -8,11 +8,16 @@ import java.util.Objects;
 
 /** Pure calculation for weighted_score v1.0. Inputs are already hard-constraint-feasible. */
 public final class WeightedScoreCalculator {
-    public static final double DISTANCE_WEIGHT = 0.35;
-    public static final double CLASS_WEIGHT = 0.25;
-    public static final double EXPIRY_WEIGHT = 0.25;
-    public static final double UTILIZATION_WEIGHT = 0.15;
-    public static final int EXPIRY_HORIZON_DAYS = 30;
+
+    private final WeightedScoreConfig config;
+
+    public WeightedScoreCalculator() {
+        this(WeightedScoreConfig.defaults());
+    }
+
+    public WeightedScoreCalculator(WeightedScoreConfig config) {
+        this.config = Objects.requireNonNull(config, "config");
+    }
 
     public record ScoreBreakdown(double distance, double classification, double expiry,
                                  double utilization, double distanceContribution,
@@ -87,14 +92,14 @@ public final class WeightedScoreCalculator {
         if (!expiryUnknown) {
             long days = ChronoUnit.DAYS.between(evaluationDate, expiryDate);
             if (days < 0) throw new IllegalArgumentException("Expired batch");
-            double urgency = clamp(1.0 - days / (double) EXPIRY_HORIZON_DAYS);
+            double urgency = clamp(1.0 - days / (double) config.expiryHorizonDays());
             e = urgency * d + (1.0 - urgency) * 0.5;
         }
         double u = clamp(batchVolume.doubleValue() / freeVolume.doubleValue());
-        double dc = DISTANCE_WEIGHT * d;
-        double cc = CLASS_WEIGHT * c;
-        double ec = EXPIRY_WEIGHT * e;
-        double uc = UTILIZATION_WEIGHT * u;
+        double dc = config.distanceWeight() * d;
+        double cc = config.classWeight() * c;
+        double ec = config.expiryWeight() * e;
+        double uc = config.utilizationWeight() * u;
         return new ScoreBreakdown(d, c, e, u, dc, cc, ec, uc,
                 dc + cc + ec + uc, classificationMissing, expiryUnknown);
     }
