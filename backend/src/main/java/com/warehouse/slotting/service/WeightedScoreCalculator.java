@@ -1,5 +1,7 @@
 package com.warehouse.slotting.service;
 
+import com.warehouse.slotting.entity.AccessTier;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -50,7 +52,7 @@ public final class WeightedScoreCalculator {
     public ScoreBreakdown calculate(BigDecimal distanceMeters, DistanceBounds bounds,
                                     String abcClass, String xyzClass, LocalDate expiryDate,
                                     LocalDate evaluationDate, BigDecimal batchVolume,
-                                    BigDecimal freeVolume) {
+                                    BigDecimal freeVolume, AccessTier accessTier) {
         Objects.requireNonNull(bounds, "bounds");
         Objects.requireNonNull(evaluationDate, "evaluationDate");
         if (distanceMeters == null || distanceMeters.compareTo(bounds.min()) < 0 ||
@@ -100,7 +102,15 @@ public final class WeightedScoreCalculator {
             long days = ChronoUnit.DAYS.between(evaluationDate, expiryDate);
             if (days < 0) throw new IllegalArgumentException("Expired batch");
             double urgency = clamp(1.0 - days / (double) config.expiryHorizonDays());
-            e = urgency * d + (1.0 - urgency) * 0.5;
+            if (urgency > 0.0) {
+                double zoneScore = switch (Objects.requireNonNull(accessTier, "accessTier")) {
+                    case FAST -> 1.0;
+                    case MIDDLE -> 0.5;
+                    case REMAINING -> 0.0;
+                };
+                double accessibility = 0.5 * d + 0.5 * zoneScore;
+                e = (1.0 - urgency) * 0.5 + urgency * accessibility;
+            }
         }
         double u = clamp(batchVolume.doubleValue() / freeVolume.doubleValue());
         double dc = config.distanceWeight() * d;

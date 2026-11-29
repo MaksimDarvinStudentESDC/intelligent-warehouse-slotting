@@ -104,7 +104,11 @@ class WeightedScoreStrategyTest {
     void explicitEvaluationDateControlsExpiryScoreAndRejection() {
         LocalDate expiryDate = LocalDate.of(2026, 12, 30);
         when(batch.getExpiryDate()).thenReturn(expiryDate);
-        var candidates = List.of(location(1, "L1", "10", "20", "0"));
+        var candidate = location(1, "L1", "10", "20", "0");
+        Zone zone = mock(Zone.class);
+        when(candidate.getZone()).thenReturn(zone);
+        when(zone.getTierToPicking()).thenReturn(AccessTier.FAST);
+        var candidates = List.of(candidate);
         var initialContext = new EvaluationContext(expiryDate.minusDays(30));
         var first = strategy.rank(batch, candidates, 5, initialContext);
         assertEquals(1, first.size());
@@ -135,5 +139,16 @@ class WeightedScoreStrategyTest {
         when(location.getDistanceToShippingM()).thenReturn(new BigDecimal("900"));
         var result = strategy.rank(batch, List.of(location), 5, CONTEXT).getFirst();
         assertEquals(0, new BigDecimal("25").compareTo(result.distanceMeters()));
+        when(batch.getExpiryDate()).thenReturn(CONTEXT.evaluationDate().plusDays(5));
+        Zone zone = mock(Zone.class);
+        when(location.getZone()).thenReturn(zone);
+        when(zone.getTierToPicking()).thenReturn(AccessTier.FAST);
+        when(zone.getTierToShipping()).thenReturn(AccessTier.REMAINING);
+        var picking = strategy.rank(batch, List.of(location), 5, CONTEXT).getFirst();
+        assertEquals(11.0 / 12.0, picking.scoreBreakdown().expiry(), 1e-12);
+        when(batch.getProduct().getOutboundFlow()).thenReturn(OutboundFlow.SHIPPING);
+        var shipping = strategy.rank(batch, List.of(location), 5, CONTEXT).getFirst();
+        assertEquals(0, new BigDecimal("900").compareTo(shipping.distanceMeters()));
+        assertEquals(0.5, shipping.scoreBreakdown().expiry(), 1e-12);
     }
 }

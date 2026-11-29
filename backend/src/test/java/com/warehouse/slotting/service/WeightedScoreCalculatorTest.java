@@ -1,5 +1,6 @@
 package com.warehouse.slotting.service;
 
+import com.warehouse.slotting.entity.AccessTier;
 import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -15,7 +16,7 @@ class WeightedScoreCalculatorTest {
 
     private WeightedScoreCalculator.ScoreBreakdown score(String abc, String xyz, LocalDate expiry,
                                                          String distance, String batch, String free) {
-        return calculator.calculate(n(distance), bounds, abc, xyz, expiry, date, n(batch), n(free));
+        return calculator.calculate(n(distance), bounds, abc, xyz, expiry, date, n(batch), n(free), AccessTier.FAST);
     }
 
     @Test void distanceNormalization() {
@@ -66,6 +67,18 @@ class WeightedScoreCalculatorTest {
         assertEquals(0.75, score("A", "X", date.plusDays(15), "10", "1", "2").expiry(), 1e-12);
         assertEquals(0.5, score("A", "X", date.plusDays(30), "10", "1", "2").expiry(), 1e-12);
         assertEquals(0.5, score("A", "X", date.plusDays(300), "10", "1", "2").expiry(), 1e-12);
+        AccessTier[] tiers = {AccessTier.FAST, AccessTier.MIDDLE, AccessTier.REMAINING};
+        double[] expected = {5.0 / 6.0, 0.625, 5.0 / 12.0};
+        for (int i = 0; i < tiers.length; i++) {
+            var urgent = calculator.calculate(n("30"), bounds, "A", "X", date.plusDays(5),
+                    date, n("1"), n("2"), tiers[i]);
+            assertEquals(expected[i], urgent.expiry(), 1e-12);
+            assertEquals(0.25 * expected[i], urgent.expiryContribution(), 1e-12);
+            for (LocalDate expiry : new LocalDate[]{null, date.plusDays(30), date.plusDays(60)}) {
+                assertEquals(0.5, calculator.calculate(n("30"), bounds, "A", "X", expiry,
+                        date, n("1"), n("2"), tiers[i]).expiry(), 1e-12);
+            }
+        }
     }
 
     @Test void volumeAndWeightedContributions() {
@@ -79,7 +92,7 @@ class WeightedScoreCalculatorTest {
     @Test void equalDistancesScoreOne() {
         var same = new WeightedScoreCalculator.DistanceBounds(n("20"), n("20"));
         assertEquals(1.0, calculator.calculate(n("20"), same, "A", "X", null,
-                date, n("1"), n("2")).distance(), 1e-12);
+                date, n("1"), n("2"), AccessTier.FAST).distance(), 1e-12);
     }
 
     @Test void invalidInputsAreRejected() {

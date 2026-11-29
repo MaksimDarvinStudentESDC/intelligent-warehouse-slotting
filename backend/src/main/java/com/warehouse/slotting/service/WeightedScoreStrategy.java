@@ -10,6 +10,7 @@ import com.warehouse.slotting.repository.LatestProductClassificationRepository.P
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -48,7 +49,10 @@ public class WeightedScoreStrategy implements RankingStrategy {
         if (scorable.isEmpty()) {
             return List.of();
         }
-        var calculator = new WeightedScoreCalculator(configProvider.loadDefault());
+        var config = configProvider.loadDefault();
+        var calculator = new WeightedScoreCalculator(config);
+        boolean urgent = batch.getExpiryDate() != null &&
+                ChronoUnit.DAYS.between(evaluationDate, batch.getExpiryDate()) < config.expiryHorizonDays();
         var bounds = WeightedScoreCalculator.bounds(scorable.stream()
                 .map(l -> distance(l, flow)).toList());
 
@@ -61,7 +65,8 @@ public class WeightedScoreStrategy implements RankingStrategy {
         List<Scored> sorted = scorable.stream().map(l -> new Scored(l, calculator.calculate(
                 distance(l, flow), bounds, abc, xyz, batch.getExpiryDate(), evaluationDate,
                 batch.getVolumeDm3(),
-                l.getVolumeCapacityDm3().subtract(l.getOccupiedVolumeDm3()))))
+                l.getVolumeCapacityDm3().subtract(l.getOccupiedVolumeDm3()),
+                urgent ? PickFrequencyZoneResolver.resolveLocationTier(l, flow) : null)))
                 .sorted(Comparator.comparingDouble((Scored s) -> s.score().total()).reversed()
                         .thenComparing(s -> distance(s.location(), flow))
                         .thenComparing(s -> s.location().getId()))

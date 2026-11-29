@@ -1,5 +1,6 @@
 package com.warehouse.slotting.service;
 
+import com.warehouse.slotting.entity.AccessTier;
 import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -17,7 +18,7 @@ class WeightedScoreScenarioTest {
                                                          Integer daysUntilExpiry, int freeVolume) {
         return calculator.calculate(BigDecimal.valueOf(distance), BOUNDS, abc, xyz,
                 daysUntilExpiry == null ? null : DAY.plusDays(daysUntilExpiry),
-                DAY, BigDecimal.TEN, BigDecimal.valueOf(freeVolume));
+                DAY, BigDecimal.TEN, BigDecimal.valueOf(freeVolume), AccessTier.FAST);
     }
 
     @Test void axPrefersNearOverFarWithEqualCapacity() {
