@@ -75,20 +75,20 @@ class WeightedScoreStrategyTest {
     }
 
     @Test
-    void excludesLocationsWithMissingOrNonpositiveFreeCapacity() {
+    void rejectsInvalidCandidateDataInsteadOfSilentlyFiltering() {
         var missingDistance = location(1, "NO-DIST", null, "20", "0");
         var full = location(2, "FULL", "10", "20", "20");
         var missingCapacity = location(3, "NO-CAP", "15", null, "0");
         var valid = location(4, "VALID", "30", "20", "0");
-        var results = strategy.rank(batch, List.of(missingDistance, full, missingCapacity, valid), 10, CONTEXT);
-        assertEquals(1, results.size());
-        assertEquals(4L, results.getFirst().locationId());
+        assertThrows(IllegalArgumentException.class, () -> strategy.rank(batch, List.of(missingDistance, valid), 10, CONTEXT));
+        assertThrows(IllegalArgumentException.class, () -> strategy.rank(batch, List.of(full, valid), 10, CONTEXT));
+        assertThrows(IllegalArgumentException.class, () -> strategy.rank(batch, List.of(missingCapacity, valid), 10, CONTEXT));
     }
 
     @Test
-    void returnsEmptyWhenNoScorableLocations() {
+    void returnsEmptyWhenNoFeasibleLocations() {
         assertTrue(strategy.rank(batch, List.of(), 5, CONTEXT).isEmpty());
-        assertTrue(strategy.rank(batch, List.of(location(1, "FULL", "10", "10", "10")), 5, CONTEXT).isEmpty());
+
     }
 
     @Test
@@ -98,6 +98,7 @@ class WeightedScoreStrategyTest {
         var results = strategy.rank(batch, List.of(largerId, smallerId), 5, CONTEXT);
         assertEquals(List.of(2L, 9L), results.stream().map(r -> r.locationId()).toList());
         assertEquals(List.of(1, 2), results.stream().map(r -> r.rank()).toList());
+        assertEquals(results, strategy.rank(batch, List.of(smallerId, largerId), 5, CONTEXT));
     }
 
     @Test

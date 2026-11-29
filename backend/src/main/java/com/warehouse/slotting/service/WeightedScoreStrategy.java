@@ -37,23 +37,22 @@ public class WeightedScoreStrategy implements RankingStrategy {
     public List<RecommendationItemResponse> rank(Batch batch, List<Location> feasible, int topN, EvaluationContext context) {
         OutboundFlow flow = batch.getProduct().getOutboundFlow();
         LocalDate evaluationDate = context.evaluationDate();
-        if (batch.getExpiryDate() != null && batch.getExpiryDate().isBefore(evaluationDate)) {
+        if (BatchExpiryPolicy.isExpired(batch, evaluationDate)) {
             throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT, "Expired batch cannot be ranked");
         }
-        // A missing distance or capacity must not be silently replaced with a neutral value.
-        List<Location> scorable = feasible.stream()
-                .filter(l -> distance(l, flow) != null && distance(l, flow).signum() >= 0)
-                .filter(l -> l.getVolumeCapacityDm3() != null && l.getOccupiedVolumeDm3() != null)
-                .filter(l -> l.getVolumeCapacityDm3().subtract(l.getOccupiedVolumeDm3()).signum() > 0)
-                .toList();
-        if (scorable.isEmpty()) {
+        if (feasible.isEmpty()) {
             return List.of();
+        }
+        for (Location location : feasible) {
+            if (location.getVolumeCapacityDm3() == null || location.getOccupiedVolumeDm3() == null) {
+                throw new IllegalArgumentException("Missing location volume data");
+            }
         }
         var config = configProvider.loadDefault();
         var calculator = new WeightedScoreCalculator(config);
         boolean urgent = batch.getExpiryDate() != null &&
                 ChronoUnit.DAYS.between(evaluationDate, batch.getExpiryDate()) < config.expiryHorizonDays();
-        var bounds = WeightedScoreCalculator.bounds(scorable.stream()
+        var bounds = WeightedScoreCalculator.bounds(feasible.stream()
                 .map(l -> distance(l, flow)).toList());
 
         var classes = classification.findLatest(
@@ -62,7 +61,7 @@ public class WeightedScoreStrategy implements RankingStrategy {
         String xyz = classes.map(ProductClasses::xyz).orElse(null);
 
         record Scored(Location location, WeightedScoreCalculator.ScoreBreakdown score) {}
-        List<Scored> sorted = scorable.stream().map(l -> new Scored(l, calculator.calculate(
+        List<Scored> sorted = feasible.stream().map(l -> new Scored(l, calculator.calculate(
                 distance(l, flow), bounds, abc, xyz, batch.getExpiryDate(), evaluationDate,
                 batch.getVolumeDm3(),
                 l.getVolumeCapacityDm3().subtract(l.getOccupiedVolumeDm3()),

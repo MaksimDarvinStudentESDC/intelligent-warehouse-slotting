@@ -11,6 +11,8 @@ import com.warehouse.slotting.repository.StockMovementRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Objects;
@@ -21,13 +23,15 @@ public class PlacementService {
     private final LocationRepository locations;
     private final StockMovementRepository movements;
     private final HardConstraintsService constraints;
+    private final Clock clock;
 
     public PlacementService(BatchRepository batches, LocationRepository locations,
-                            StockMovementRepository movements, HardConstraintsService constraints) {
+                            StockMovementRepository movements, HardConstraintsService constraints, Clock clock) {
         this.batches = batches;
         this.locations = locations;
         this.movements = movements;
         this.constraints = constraints;
+        this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     @Transactional
@@ -56,7 +60,10 @@ public class PlacementService {
         if (!check.feasible()) {
             throw conflict(String.join(", ", check.rejectionReasons()));
         }
-        var now = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        if (BatchExpiryPolicy.isExpired(batch, LocalDate.now(clock))) {
+            throw conflict("BATCH_EXPIRED");
+        }
+        var now = OffsetDateTime.now(clock.withZone(ZoneOffset.UTC)).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         location.occupy(batch.getVolumeDm3(), batch.getWeightKg());
         batch.placeAt(location, now);
         // Flush managed entity updates before inserting the movement audit record.

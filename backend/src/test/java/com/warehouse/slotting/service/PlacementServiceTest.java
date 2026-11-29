@@ -17,7 +17,7 @@ class PlacementServiceTest {
     private final LocationRepository locations = mock(LocationRepository.class);
     private final StockMovementRepository movements = mock(StockMovementRepository.class);
     private final HardConstraintsService constraints = mock(HardConstraintsService.class);
-    private final PlacementService service = new PlacementService(batches,locations,movements,constraints);
+    private final PlacementService service = new PlacementService(batches,locations,movements,constraints, Clock.fixed(Instant.parse("2026-11-29T12:00:00Z"), ZoneOffset.UTC));
     private final Warehouse warehouse = PlacementFixtures.warehouse(1);
     private final Batch batch = PlacementFixtures.batch(warehouse);
     private final Location location = PlacementFixtures.location(warehouse);
@@ -63,5 +63,11 @@ class PlacementServiceTest {
     @Test void alreadyPlaced() { batch.placeAt(location,OffsetDateTime.now()); rejected(request,2L,UseCaseException.Kind.CONFLICT,"BATCH_NOT_AWAITING_PUTAWAY"); verifyNoInteractions(constraints); }
     @Test void differentWarehouse() { ReflectionTestUtils.setField(location,"warehouse",PlacementFixtures.warehouse(2)); rejected(request,2L,UseCaseException.Kind.CONFLICT,"WAREHOUSE_MISMATCH"); verifyNoInteractions(constraints); }
     @Test void staleVersion() { rejected(new PlacementRequest(1L,6L,1L),2L,UseCaseException.Kind.CONFLICT,"STALE_RECOMMENDATION"); verifyNoInteractions(constraints); }
+    @Test void expiredBatchCannotBePlaced() {
+        ReflectionTestUtils.setField(batch,"expiryDate",LocalDate.of(2026,11,28));
+        when(constraints.check(1L,6L)).thenReturn(new ConstraintCheckResponse(1L,6L,"ST-06",true,List.of()));
+        rejected(request,2L,UseCaseException.Kind.CONFLICT,"BATCH_EXPIRED");
+        assertEquals(BatchStatus.AWAITING_PUTAWAY,batch.getStatus());
+    }
     @Test void infeasible() { when(constraints.check(1L,6L)).thenReturn(new ConstraintCheckResponse(1L,6L,"ST-06",false,List.of("INSUFFICIENT_VOLUME","INCOMPATIBLE_PRODUCTS"))); rejected(request,2L,UseCaseException.Kind.CONFLICT,"INSUFFICIENT_VOLUME, INCOMPATIBLE_PRODUCTS"); assertEquals(BatchStatus.AWAITING_PUTAWAY,batch.getStatus()); }
 }

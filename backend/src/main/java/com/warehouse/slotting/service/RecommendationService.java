@@ -59,6 +59,9 @@ public class RecommendationService {
         }
         Batch batch = batches.findById(batchId)
                 .orElseThrow(() -> new UseCaseException(UseCaseException.Kind.NOT_FOUND, "Batch not found"));
+        if (BatchExpiryPolicy.isExpired(batch, context.evaluationDate())) {
+            throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT, "Expired batch cannot be ranked");
+        }
         Long warehouseId = batch.getProduct().getWarehouse().getId();
 
         List<Location> feasible = locations.findByWarehouseIdAndIsActiveTrue(warehouseId).stream()

@@ -42,7 +42,7 @@ class RecommendationServiceTest {
         var configProvider = mock(WeightedScoreConfigProvider.class);
         lenient().when(configProvider.loadDefault()).thenReturn(WeightedScoreConfig.defaults());
         service = new RecommendationService(batches, locations, constraints,
-                List.of(new NearestFeasibleStrategy(), new WeightedScoreStrategy(new LatestProductClassificationRepository(jdbc), configProvider)), CLOCK);
+                List.of(new NearestFeasibleStrategy(), new PickFrequencyStrategy(new LatestProductClassificationRepository(jdbc)), new WeightedScoreStrategy(new LatestProductClassificationRepository(jdbc), configProvider)), CLOCK);
     }
 
     private Location location(long id, int distance, int freeVolume) {
@@ -162,11 +162,16 @@ class RecommendationServiceTest {
     }
 
     @Test
-    void expiredBatchIsRejectedForWeightedScore() {
-        setupBatch(LocalDate.now(CLOCK).minusDays(1), location(1, 10, 20));
-        assertEquals(UseCaseException.Kind.INVALID_INPUT,
-                assertThrows(UseCaseException.class,
-                        () -> service.recommend(1L, 5, "weighted_score")).kind());
-        verifyNoInteractions(jdbc);
+    void expiredBatchIsRejectedForAllStrategies() {
+        Batch batch = mock(Batch.class);
+        when(batch.getExpiryDate()).thenReturn(LocalDate.now(CLOCK).minusDays(1));
+        when(batches.findById(1L)).thenReturn(Optional.of(batch));
+        for (String strategy : List.of("nearest_feasible", "pick_frequency", "weighted_score")) {
+            var error = assertThrows(UseCaseException.class,
+                    () -> service.recommend(1L, 5, strategy));
+            assertEquals(UseCaseException.Kind.INVALID_INPUT, error.kind());
+            assertEquals("Expired batch cannot be ranked", error.getMessage());
+        }
+        verifyNoInteractions(locations, constraints, jdbc);
     }
 }
