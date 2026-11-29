@@ -17,6 +17,7 @@ import static org.mockito.Mockito.*;
 
 /** Compares two ranking strategies on identical pre-filtered feasible candidates. */
 class StrategyComparisonTest {
+    private static final EvaluationContext CONTEXT = new EvaluationContext(java.time.LocalDate.of(2026, 11, 29));
     private NearestFeasibleStrategy nearest;
     private WeightedScoreStrategy weighted;
     private LatestProductClassificationRepository classifications;
@@ -66,8 +67,8 @@ class StrategyComparisonTest {
         var a03 = location(3, "A-03", "40", "40", "100", "0");
         var candidates = List.of(a03, a02, a01);
 
-        var nearestResults = nearest.rank(batch, candidates, 3);
-        var weightedResults = weighted.rank(batch, candidates, 3);
+        var nearestResults = nearest.rank(batch, candidates, 3, CONTEXT);
+        var weightedResults = weighted.rank(batch, candidates, 3, CONTEXT);
 
         assertEquals(1L, nearestResults.getFirst().locationId());
         assertEquals(2L, weightedResults.getFirst().locationId());
@@ -85,7 +86,7 @@ class StrategyComparisonTest {
                 location(2, "B", "25", "25", "10", "0"),
                 location(3, "C", "40", "40", "100", "0"));
         for (RankingStrategy strategy : List.of(nearest, weighted)) {
-            var result = strategy.rank(batch, candidates, 2);
+            var result = strategy.rank(batch, candidates, 2, CONTEXT);
             assertEquals(2, result.size(), strategy.key());
             assertEquals(List.of(1, 2), result.stream().map(RecommendationItemResponse::rank).toList());
             assertTrue(List.of(1L, 2L, 3L).containsAll(ids(result)));
@@ -98,8 +99,8 @@ class StrategyComparisonTest {
         var first = location(1, "A", "20", "20", "20", "0");
         var second = location(2, "B", "20", "20", "20", "0");
         var candidates = List.of(second, first);
-        assertEquals(List.of(1L, 2L), ids(nearest.rank(batch, candidates, 5)));
-        assertEquals(List.of(1L, 2L), ids(weighted.rank(batch, candidates, 5)));
+        assertEquals(List.of(1L, 2L), ids(nearest.rank(batch, candidates, 5, CONTEXT)));
+        assertEquals(List.of(1L, 2L), ids(weighted.rank(batch, candidates, 5, CONTEXT)));
     }
 
     @Test
@@ -108,15 +109,15 @@ class StrategyComparisonTest {
         var a = location(1, "A", "5", "60", "20", "0");
         var b = location(2, "B", "60", "5", "20", "0");
         var candidates = List.of(a, b);
-        assertEquals(1L, nearest.rank(batch, candidates, 1).getFirst().locationId());
-        assertEquals(2L, weighted.rank(batch, candidates, 1).getFirst().locationId());
+        assertEquals(1L, nearest.rank(batch, candidates, 1, CONTEXT).getFirst().locationId());
+        assertEquals(2L, weighted.rank(batch, candidates, 1, CONTEXT).getFirst().locationId());
         assertEquals(0, new BigDecimal("5").compareTo(
-                weighted.rank(batch, candidates, 1).getFirst().distanceMeters()));
+                weighted.rank(batch, candidates, 1, CONTEXT).getFirst().distanceMeters()));
     }
 
     @Test
     void bothStrategiesReturnEmptyForNoFeasibleCandidates() {
-        assertTrue(nearest.rank(batch, List.of(), 5).isEmpty());
-        assertTrue(weighted.rank(batch, List.of(), 5).isEmpty());
+        assertTrue(nearest.rank(batch, List.of(), 5, CONTEXT).isEmpty());
+        assertTrue(weighted.rank(batch, List.of(), 5, CONTEXT).isEmpty());
     }
 }

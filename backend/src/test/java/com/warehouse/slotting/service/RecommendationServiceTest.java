@@ -18,6 +18,9 @@ import org.springframework.jdbc.core.RowMapper;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,6 +30,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class RecommendationServiceTest {
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-29T12:00:00Z"), ZoneOffset.UTC);
     @Mock BatchRepository batches;
     @Mock LocationRepository locations;
     @Mock HardConstraintsService constraints;
@@ -38,7 +42,7 @@ class RecommendationServiceTest {
         var configProvider = mock(WeightedScoreConfigProvider.class);
         lenient().when(configProvider.loadDefault()).thenReturn(WeightedScoreConfig.defaults());
         service = new RecommendationService(batches, locations, constraints,
-                List.of(new NearestFeasibleStrategy(), new WeightedScoreStrategy(new LatestProductClassificationRepository(jdbc), configProvider)));
+                List.of(new NearestFeasibleStrategy(), new WeightedScoreStrategy(new LatestProductClassificationRepository(jdbc), configProvider)), CLOCK);
     }
 
     private Location location(long id, int distance, int freeVolume) {
@@ -159,7 +163,7 @@ class RecommendationServiceTest {
 
     @Test
     void expiredBatchIsRejectedForWeightedScore() {
-        setupBatch(LocalDate.now().minusDays(1), location(1, 10, 20));
+        setupBatch(LocalDate.now(CLOCK).minusDays(1), location(1, 10, 20));
         assertEquals(UseCaseException.Kind.INVALID_INPUT,
                 assertThrows(UseCaseException.class,
                         () -> service.recommend(1L, 5, "weighted_score")).kind());

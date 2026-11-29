@@ -39,7 +39,7 @@ public class PickFrequencyStrategy implements RankingStrategy {
     public List<RecommendationItemResponse> rank(
             Batch batch,
             List<Location> feasible,
-            int topN
+            int topN, EvaluationContext context
     ) {
         if (feasible.isEmpty() || topN <= 0) {
             return List.of();

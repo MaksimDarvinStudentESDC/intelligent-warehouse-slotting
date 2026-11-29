@@ -10,6 +10,9 @@ import com.warehouse.slotting.repository.LocationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.Objects;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -21,12 +24,14 @@ public class RecommendationService {
     private final LocationRepository locations;
     private final HardConstraintsService constraints;
     private final Map<String, RankingStrategy> strategies;
+    private final Clock clock;
 
     public RecommendationService(BatchRepository batches, LocationRepository locations,
-                                 HardConstraintsService constraints, List<RankingStrategy> strategies) {
+                                 HardConstraintsService constraints, List<RankingStrategy> strategies, Clock clock) {
         this.batches = batches;
         this.locations = locations;
         this.constraints = constraints;
+        this.clock = Objects.requireNonNull(clock, "clock");
         this.strategies = strategies.stream()
                 .collect(Collectors.toUnmodifiableMap(RankingStrategy::key, Function.identity()));
     }
@@ -38,6 +43,13 @@ public class RecommendationService {
 
     @Transactional(readOnly = true)
     public RecommendationResponse recommend(Long batchId, int topN, String strategy) {
+        return recommend(batchId, topN, strategy, new EvaluationContext(LocalDate.now(clock)));
+    }
+
+    @Transactional(readOnly = true)
+    public RecommendationResponse recommend(Long batchId, int topN, String strategy,
+                                            EvaluationContext context) {
+        Objects.requireNonNull(context, "context");
         if (topN < 1 || topN > 100) {
             throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT, "topN must be between 1 and 100");
         }
@@ -56,6 +68,6 @@ public class RecommendationService {
                 }).toList();
 
         return new RecommendationResponse(batchId, strategy, feasible.size(),
-                ranking.rank(batch, feasible, topN));
+                ranking.rank(batch, feasible, topN, context));
     }
 }

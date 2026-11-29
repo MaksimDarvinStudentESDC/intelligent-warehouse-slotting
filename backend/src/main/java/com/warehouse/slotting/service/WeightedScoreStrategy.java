@@ -33,9 +33,9 @@ public class WeightedScoreStrategy implements RankingStrategy {
     }
 
     @Override
-    public List<RecommendationItemResponse> rank(Batch batch, List<Location> feasible, int topN) {
+    public List<RecommendationItemResponse> rank(Batch batch, List<Location> feasible, int topN, EvaluationContext context) {
         OutboundFlow flow = batch.getProduct().getOutboundFlow();
-        LocalDate evaluationDate = LocalDate.now();
+        LocalDate evaluationDate = context.evaluationDate();
         if (batch.getExpiryDate() != null && batch.getExpiryDate().isBefore(evaluationDate)) {
             throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT, "Expired batch cannot be ranked");
         }

@@ -17,6 +17,7 @@ import static org.mockito.Mockito.*;
 
 /** Pure Mockito/JUnit tests: no Spring context, Docker or PostgreSQL. */
 class WeightedScoreStrategyTest {
+    private static final EvaluationContext CONTEXT = new EvaluationContext(LocalDate.of(2026, 11, 29));
     private LatestProductClassificationRepository classification;
     private WeightedScoreStrategy strategy;
     private Batch batch;
@@ -51,7 +52,7 @@ class WeightedScoreStrategyTest {
     void ranksCandidatesAndLimitsTopN() {
         var near = location(1, "NEAR", "10", "20", "0");
         var far = location(2, "FAR", "110", "20", "0");
-        var results = strategy.rank(batch, List.of(far, near), 1);
+        var results = strategy.rank(batch, List.of(far, near), 1, CONTEXT);
         assertEquals(1, results.size());
         assertEquals(1L, results.getFirst().locationId());
         assertEquals(1, results.getFirst().rank());
@@ -62,7 +63,7 @@ class WeightedScoreStrategyTest {
     @Test
     void missingClassificationAndExpiryAreReportedAsNeutral() {
         when(classification.findLatest(any(), any())).thenReturn(Optional.empty());
-        var results = strategy.rank(batch, List.of(location(3, "L3", "20", "20", "0")), 5);
+        var results = strategy.rank(batch, List.of(location(3, "L3", "20", "20", "0")), 5, CONTEXT);
         assertEquals(1, results.size());
         var item = results.getFirst();
         assertTrue(item.scoreBreakdown().classificationMissing());
@@ -79,38 +80,60 @@ class WeightedScoreStrategyTest {
         var full = location(2, "FULL", "10", "20", "20");
         var missingCapacity = location(3, "NO-CAP", "15", null, "0");
         var valid = location(4, "VALID", "30", "20", "0");
-        var results = strategy.rank(batch, List.of(missingDistance, full, missingCapacity, valid), 10);
+        var results = strategy.rank(batch, List.of(missingDistance, full, missingCapacity, valid), 10, CONTEXT);
         assertEquals(1, results.size());
         assertEquals(4L, results.getFirst().locationId());
     }
 
     @Test
     void returnsEmptyWhenNoScorableLocations() {
-        assertTrue(strategy.rank(batch, List.of(), 5).isEmpty());
-        assertTrue(strategy.rank(batch, List.of(location(1, "FULL", "10", "10", "10")), 5).isEmpty());
+        assertTrue(strategy.rank(batch, List.of(), 5, CONTEXT).isEmpty());
+        assertTrue(strategy.rank(batch, List.of(location(1, "FULL", "10", "10", "10")), 5, CONTEXT).isEmpty());
     }
 
     @Test
     void equalScoresUseDistanceThenIdForStableOrdering() {
         var largerId = location(9, "NINE", "20", "20", "0");
         var smallerId = location(2, "TWO", "20", "20", "0");
-        var results = strategy.rank(batch, List.of(largerId, smallerId), 5);
+        var results = strategy.rank(batch, List.of(largerId, smallerId), 5, CONTEXT);
         assertEquals(List.of(2L, 9L), results.stream().map(r -> r.locationId()).toList());
         assertEquals(List.of(1, 2), results.stream().map(r -> r.rank()).toList());
     }
 
     @Test
-    void expiredBatchIsRejectedBeforeRanking() {
-        when(batch.getExpiryDate()).thenReturn(LocalDate.now().minusDays(1));
-        assertThrows(UseCaseException.class,
-                () -> strategy.rank(batch, List.of(location(1, "L1", "10", "20", "0")), 5));
+    void explicitEvaluationDateControlsExpiryScoreAndRejection() {
+        LocalDate expiryDate = LocalDate.of(2026, 12, 30);
+        when(batch.getExpiryDate()).thenReturn(expiryDate);
+        var candidates = List.of(location(1, "L1", "10", "20", "0"));
+        var initialContext = new EvaluationContext(expiryDate.minusDays(30));
+        var first = strategy.rank(batch, candidates, 5, initialContext);
+        assertEquals(1, first.size());
+        assertEquals(first, strategy.rank(batch, candidates, 5, initialContext));
+
+        int[] remainingDays = {30, 15, 5, 0};
+        double[] expectedExpiry = {0.5, 0.75, 11.0 / 12.0, 1.0};
+        for (int i = 0; i < remainingDays.length; i++) {
+            var context = new EvaluationContext(expiryDate.minusDays(remainingDays[i]));
+            var score = strategy.rank(batch, candidates, 5, context)
+                    .getFirst().scoreBreakdown();
+            assertEquals(1.0, score.distance(), 1e-12);
+            assertFalse(score.expiryUnknown());
+            assertEquals(expectedExpiry[i], score.expiry(), 1e-12);
+            assertEquals(0.25 * expectedExpiry[i], score.expiryContribution(), 1e-12);
+            assertEquals(0.675 + 0.25 * expectedExpiry[i], score.total(), 1e-12);
+        }
+
+        var expiredContext = new EvaluationContext(expiryDate.plusDays(1));
+        var exception = assertThrows(UseCaseException.class,
+                () -> strategy.rank(batch, candidates, 5, expiredContext));
+        assertEquals("Expired batch cannot be ranked", exception.getMessage());
     }
 
     @Test
     void pickingDistanceIsUsedInsteadOfShippingDistance() {
         var location = location(1, "PICK", "25", "20", "0");
         when(location.getDistanceToShippingM()).thenReturn(new BigDecimal("900"));
-        var result = strategy.rank(batch, List.of(location), 5).getFirst();
+        var result = strategy.rank(batch, List.of(location), 5, CONTEXT).getFirst();
         assertEquals(0, new BigDecimal("25").compareTo(result.distanceMeters()));
     }
 }

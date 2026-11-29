@@ -20,7 +20,7 @@ public class NearestFeasibleStrategy implements RankingStrategy {
     }
 
     @Override
-    public List<RecommendationItemResponse> rank(Batch batch, List<Location> feasible, int topN) {
+    public List<RecommendationItemResponse> rank(Batch batch, List<Location> feasible, int topN, EvaluationContext context) {
         List<Location> sorted = feasible.stream()
                 .sorted(Comparator.comparing(Location::getDistanceToReceivingM)
                         .thenComparing(Location::getId))
