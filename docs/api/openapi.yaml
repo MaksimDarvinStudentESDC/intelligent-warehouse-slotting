@@ -497,7 +497,7 @@ paths:
       summary: Rank feasible locations using nearest-feasible, pick frequency or weighted scoring
       responses:
         '200':
-          description: Ranked feasible locations for the selected strategy; weighted_score items include scoreBreakdown.
+          description: Ranked feasible locations with capacity snapshots for every strategy; weighted_score items include scoreBreakdown.
           content:
             application/json:
               schema:
@@ -517,6 +517,10 @@ paths:
                       explanation: Passes hard constraints; nearest feasible location by distance from receiving (m)
                       scoreBreakdown: null
                       locationVersion: 0
+                      freeVolumeDm3: 120
+                      freeWeightKg: 75
+                      remainingVolumeDm3: 60
+                      remainingWeightKg: 45
                 pickFrequency:
                   summary: Illustrative ABC-based target-tier ranking
                   value:
@@ -531,6 +535,10 @@ paths:
                       explanation: Passes hard constraints; pick frequency baseline; ABC class B; target tier MIDDLE; location tier MIDDLE; target zone match; ranked by distance to picking (m)
                       scoreBreakdown: null
                       locationVersion: 0
+                      freeVolumeDm3: 100
+                      freeWeightKg: 85
+                      remainingVolumeDm3: 40
+                      remainingWeightKg: 55
                 weightedScore:
                   summary: Illustrative weighted ranking (scores depend on current data and evaluation date)
                   value:
@@ -557,8 +565,12 @@ paths:
                         classificationMissing: true
                         expiryUnknown: true
                       locationVersion: 0
+                      freeVolumeDm3: 60
+                      freeWeightKg: 50
+                      remainingVolumeDm3: 0
+                      remainingWeightKg: 20
         '400':
-          description: Invalid topN (outside 1–100), unknown strategy, or expired batch with weighted_score. The
+          description: Invalid topN (outside 1–100), unknown strategy, or expired batch with any strategy. The
             error body depends on Spring Boot configuration.
           content:
             application/json:
@@ -622,11 +634,12 @@ paths:
         REMAINING. Access tiers and destination distances depend on the product outbound flow (PICKING or SHIPPING).
         Target-tier locations are ranked first, followed by other feasible locations; within each group, ranking
         uses destination distance and then location ID. If ABC classification is missing, ranking uses destination
-        distance and location ID without a tier preference. The weighted_score strategy uses distance (35%), ABC/XYZ
-        classification (25%), expiry accessibility (25%), and volume fit (15%). For weighted_score, scoreBreakdown
+        distance and location ID without a tier preference. The weighted_score strategy loads weights from the default PostgreSQL configuration (initially distance 35%, ABC/XYZ
+        classification 25%, expiry accessibility 25%, and volume fit 15%). Expiry accessibility combines destination distance
+        and access tier according to remaining shelf life. All strategies reject batches expired before the evaluation date. For weighted_score, scoreBreakdown
         explains normalized components and weighted contributions. If no locations are feasible, returns 200 with
-        an empty recommendations list. feasibleCount counts hard-constraint-feasible locations; weighted_score
-        may omit locations with missing scoring inputs.
+        an empty recommendations list. feasibleCount counts the shared hard-constraint-feasible candidate set before topN. Invalid scoring data
+        causes a failure rather than silently excluding candidates. Weighted ties use destination distance and location ID.
 
         Allowed roles: operator.
       operationId: getRecommendations
@@ -1012,6 +1025,7 @@ components:
           example: []
     RecommendationItemResponse:
       type: object
+      required: [freeVolumeDm3, freeWeightKg, remainingVolumeDm3, remainingWeightKg]
       properties:
         rank:
           type: integer
@@ -1037,6 +1051,26 @@ components:
           type: integer
           format: int64
           minimum: 0
+        freeVolumeDm3:
+          type: number
+          minimum: 0
+          description: Free volume at recommendation time in dm³.
+          example: 120
+        freeWeightKg:
+          type: number
+          minimum: 0
+          description: Available weight capacity at recommendation time in kg.
+          example: 80
+        remainingVolumeDm3:
+          type: number
+          minimum: 0
+          description: Projected free volume after placement in dm³.
+          example: 60
+        remainingWeightKg:
+          type: number
+          minimum: 0
+          description: Projected available weight capacity after placement in kg.
+          example: 50
     RecommendationResponse:
       type: object
       properties:

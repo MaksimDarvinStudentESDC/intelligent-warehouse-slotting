@@ -16,7 +16,7 @@ The system aims to recommend suitable storage locations for incoming products or
 - Product compatibility constraints.
 - Remaining shelf life and expiry dates.
 
-The system will use a combination of hard constraints and multi-criteria ranking to evaluate suitable storage locations and generate explainable placement recommendations.
+The system uses a combination of hard constraints and multi-criteria ranking to evaluate suitable storage locations and generate explainable placement recommendations.
 
 ## Technology Stack
 
@@ -30,17 +30,17 @@ The system will use a combination of hard constraints and multi-criteria ranking
 
 ## Main Features
 
-Planned functionality:
+Implemented functionality:
 
-- Warehouse structure and storage location management.
-- Product and batch management.
-- ABC/XYZ classification.
-- Intelligent storage location recommendations.
-- Storage compatibility validation.
-- Shelf-life-aware placement.
-- Recommendation explanations.
-- Warehouse simulation and performance evaluation.
-- KPI calculation and comparison of placement strategies.
+- JWT authentication and role-based authorization.
+- Product creation, batch registration and warehouse location listing.
+- ABC/XYZ classification and hard-constraint validation.
+- Three recommendation strategies: nearest feasible, pick frequency and weighted score.
+- Database-backed scoring weights, shelf-life-aware ranking and score breakdowns.
+- Frontend strategy selection (weighted default), ranked cards, capacity snapshots and projected remaining capacity.
+- Transactional placement confirmation and movement history.
+
+Remaining work includes complete warehouse/catalog management, reproducible simulation, KPI comparison and performance validation.
 
 ## Project Structure
 
@@ -51,7 +51,19 @@ Planned functionality:
 
 ## Project Status
 
-Currently in the initial implementation and database design stage.
+The backend recommendation engine and placement workflow are implemented. The receiving frontend integrates all three strategies, explanations, capacity and confirmation. Experimental validation and remaining catalog/analytics workflows are pending.
+
+## Getting Started and Documentation
+
+- [Setup and API guide](docs/api/README.md)
+- [OpenAPI contract](docs/api/openapi.yaml)
+- [Recommendation engine](docs/architecture/recommendation-engine.md)
+- [E4/E5 requirements traceability](docs/requirements/recommendation-traceability.md)
+- [Backend architecture](docs/architecture/backend-architecture.md)
+- [Database](docs/database/database.md)
+- [Validation evidence](docs/api/validation-results.md)
+
+Run `mvn clean verify` from `backend/` to execute the backend checks and JaCoCo gate.
 
 ## Security
 

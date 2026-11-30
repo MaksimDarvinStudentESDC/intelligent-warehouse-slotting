@@ -72,7 +72,7 @@ The following messages are taken from the service implementation. They describe 
 | Check constraints | 404 | Batch not found / Location not found |
 | Recommendations | 400 | topN must be between 1 and 100 |
 | Recommendations | 400 | Unsupported strategy: followed by the requested strategy |
-| Recommendations (`weighted_score`) | 400 | Expired batch cannot be ranked |
+| Recommendations (all strategies) | 400 | Expired batch cannot be ranked |
 | Recommendations | 404 | Batch not found |
 | Classification | 400 | Invalid warehouse or date range |
 | Classification | 400 | Window must not exceed 3651 days |
@@ -109,4 +109,6 @@ A future enhancement could introduce a stable machine-readable error code and fi
 
 ## Placement conflicts
 
-`STALE_RECOMMENDATION`, `WAREHOUSE_MISMATCH`, `BATCH_NOT_AWAITING_PUTAWAY` and hard-constraint rejection reasons are returned as HTTP 409 business messages. Refresh recommendations for the same registered batch and explicitly select a location again for recoverable conflicts. An already placed batch must not be confirmed again. Movement history currently displays raw JSON for some errors; friendly formatting is deferred.
+`BATCH_EXPIRED`, `STALE_RECOMMENDATION`, `WAREHOUSE_MISMATCH`, `BATCH_NOT_AWAITING_PUTAWAY` and hard-constraint rejection reasons are returned as HTTP 409 business messages. Refresh recommendations for the same registered batch and explicitly select a location again for recoverable conflicts. An already placed batch must not be confirmed again. Movement history currently displays raw JSON for some errors; friendly formatting is deferred.
+
+An expired batch has an expiry date strictly before the evaluation date. Expiry today is accepted by the expiry policy. Do not retry placement of an expired batch; refreshing recommendations cannot resolve expiry.

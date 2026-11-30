@@ -43,21 +43,39 @@ describe('ReceiveBatchPage', () => {
   });
   it('creates a batch and shows ranked recommendations', async () => {
     createBatchMock.mockResolvedValue({id: 42} as Awaited<ReturnType<typeof createBatch>>);
-    recommendMock.mockResolvedValue({batchId: 42, strategy: 'optimized', feasibleCount: 1, recommendations: [
-      {rank: 1, locationVersion: 0, locationId: 7, locationCode: 'ST-07', distanceMeters: 12, explanation: 'Enough capacity'}
+    recommendMock.mockResolvedValue({batchId: 42, strategy: 'weighted_score' as const, feasibleCount: 1, recommendations: [
+      {rank: 1, locationVersion: 0, locationId: 7, locationCode: 'ST-07', distanceMeters: 12, explanation: 'Enough capacity', scoreBreakdown: null}
     ]});
     renderPage();
     fillValidFields();
     submit();
     expect(await screen.findByText(/Batch #42 registered/i)).toBeTruthy();
     expect(createBatchMock).toHaveBeenCalledWith(expect.objectContaining({productId: 1, batchCode: 'BATCH-TEST-001', quantity: 5}), expect.anything());
-    expect(recommendMock).toHaveBeenCalledWith(42, expect.anything());
+    expect(recommendMock).toHaveBeenCalledWith({batchId: 42, strategy: 'weighted_score'}, expect.anything());
     expect(screen.getByText(/ST-07/)).toBeTruthy();
+  });
+  it.each(['nearest_feasible', 'pick_frequency'] as const)('requests %s and preserves it on retry', async strategy => {
+    createBatchMock.mockResolvedValue({id: 42} as Awaited<ReturnType<typeof createBatch>>);
+    recommendMock.mockRejectedValueOnce(new Error('Network unavailable')).mockResolvedValueOnce({
+      batchId: 42, strategy, feasibleCount: 0, recommendations: []
+    });
+    renderPage();
+    fillValidFields();
+    const selector = screen.getByLabelText('Recommendation strategy') as HTMLSelectElement;
+    expect(selector.value).toBe('weighted_score');
+    fireEvent.change(selector, {target: {value: strategy}});
+    submit();
+    fireEvent.click(await screen.findByRole('button', {name: /Retry recommendations for batch #42/i}));
+    await screen.findByText(/No suitable location is available/);
+    expect(recommendMock).toHaveBeenCalledTimes(2);
+    expect(recommendMock).toHaveBeenNthCalledWith(1, {batchId: 42, strategy}, expect.anything());
+    expect(recommendMock).toHaveBeenNthCalledWith(2, {batchId: 42, strategy}, expect.anything());
+    expect(createBatchMock).toHaveBeenCalledTimes(1);
   });
   it('retries recommendations without creating a duplicate batch', async () => {
     createBatchMock.mockResolvedValue({id: 42} as Awaited<ReturnType<typeof createBatch>>);
     recommendMock.mockRejectedValueOnce(new Error('Network unavailable')).mockResolvedValueOnce({
-      batchId: 42, strategy: 'optimized', feasibleCount: 0, recommendations: []
+      batchId: 42, strategy: 'weighted_score' as const, feasibleCount: 0, recommendations: []
     });
     renderPage();
     fillValidFields();
@@ -69,9 +87,9 @@ describe('ReceiveBatchPage', () => {
   });
   it('confirms the selected location with its version and prevents repeat placement', async () => {
     createBatchMock.mockResolvedValue({id: 42} as Awaited<ReturnType<typeof createBatch>>);
-    recommendMock.mockResolvedValue({batchId: 42, strategy: 'optimized', feasibleCount: 2, recommendations: [
-      {rank: 1, locationId: 7, locationVersion: 0, locationCode: 'ST-07', distanceMeters: 12, explanation: 'Enough capacity'},
-      {rank: 2, locationId: 8, locationVersion: 3, locationCode: 'ST-08', distanceMeters: 15, explanation: 'Enough capacity'},
+    recommendMock.mockResolvedValue({batchId: 42, strategy: 'weighted_score' as const, feasibleCount: 2, recommendations: [
+      {rank: 1, locationId: 7, locationVersion: 0, locationCode: 'ST-07', distanceMeters: 12, explanation: 'Enough capacity', scoreBreakdown: null},
+      {rank: 2, locationId: 8, locationVersion: 3, locationCode: 'ST-08', distanceMeters: 15, explanation: 'Enough capacity', scoreBreakdown: null},
     ]});
     vi.mocked(confirmPlacement).mockResolvedValue({movementId: 1, batchId: 42, locationId: 8,
       locationCode: 'ST-08', status: 'placed', occupiedVolumeDm3: 10, occupiedWeightKg: 5,
@@ -90,9 +108,9 @@ describe('ReceiveBatchPage', () => {
 
   it('invalidates cached locations after successful placement', async () => {
     createBatchMock.mockResolvedValue({id: 42} as Awaited<ReturnType<typeof createBatch>>);
-    recommendMock.mockResolvedValue({batchId: 42, strategy: 'optimized', feasibleCount: 2, recommendations: [
-      {rank: 1, locationId: 7, locationVersion: 0, locationCode: 'ST-07', distanceMeters: 12, explanation: 'Enough capacity'},
-      {rank: 2, locationId: 8, locationVersion: 3, locationCode: 'ST-08', distanceMeters: 15, explanation: 'Enough capacity'},
+    recommendMock.mockResolvedValue({batchId: 42, strategy: 'weighted_score' as const, feasibleCount: 2, recommendations: [
+      {rank: 1, locationId: 7, locationVersion: 0, locationCode: 'ST-07', distanceMeters: 12, explanation: 'Enough capacity', scoreBreakdown: null},
+      {rank: 2, locationId: 8, locationVersion: 3, locationCode: 'ST-08', distanceMeters: 15, explanation: 'Enough capacity', scoreBreakdown: null},
     ]});
     vi.mocked(confirmPlacement).mockResolvedValue({movementId: 1, batchId: 42, locationId: 8,
       locationCode: 'ST-08', status: 'placed', occupiedVolumeDm3: 10, occupiedWeightKg: 5,
@@ -114,9 +132,9 @@ describe('ReceiveBatchPage', () => {
   });
   it('does not invalidate cached locations after rejected placement', async () => {
     createBatchMock.mockResolvedValue({id: 42} as Awaited<ReturnType<typeof createBatch>>);
-    recommendMock.mockResolvedValue({batchId: 42, strategy: 'optimized', feasibleCount: 2, recommendations: [
-      {rank: 1, locationId: 7, locationVersion: 0, locationCode: 'ST-07', distanceMeters: 12, explanation: 'Enough capacity'},
-      {rank: 2, locationId: 8, locationVersion: 3, locationCode: 'ST-08', distanceMeters: 15, explanation: 'Enough capacity'},
+    recommendMock.mockResolvedValue({batchId: 42, strategy: 'weighted_score' as const, feasibleCount: 2, recommendations: [
+      {rank: 1, locationId: 7, locationVersion: 0, locationCode: 'ST-07', distanceMeters: 12, explanation: 'Enough capacity', scoreBreakdown: null},
+      {rank: 2, locationId: 8, locationVersion: 3, locationCode: 'ST-08', distanceMeters: 15, explanation: 'Enough capacity', scoreBreakdown: null},
     ]});
     vi.mocked(confirmPlacement).mockRejectedValueOnce(new Error('STALE_RECOMMENDATION'));
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
@@ -128,15 +146,15 @@ describe('ReceiveBatchPage', () => {
     submit();
     fireEvent.click(await screen.findByRole('radio', {name: /ST-08/}));
     fireEvent.click(screen.getByRole('button', {name: 'Confirm placement'}));
-    expect(await screen.findByText('STALE_RECOMMENDATION')).toBeTruthy();
+    expect(await screen.findByText('Unable to confirm placement.')).toBeTruthy();
     expect(client.getQueryState(['locations', 1])?.isInvalidated).toBe(false);
     expect(client.getQueryState(['locations', 2])?.isInvalidated).toBe(false);
     expect(client.getQueryState(['unrelated'])?.isInvalidated).toBe(false);
   });
   it('blocks stale recommendations and refreshes the same batch before explicit confirmation', async () => {
     createBatchMock.mockResolvedValue({id: 42} as Awaited<ReturnType<typeof createBatch>>);
-    const first = {batchId: 42, strategy: 'optimized', feasibleCount: 1, recommendations: [
-      {rank: 1, locationId: 7, locationVersion: 0, locationCode: 'ST-07', distanceMeters: 12, explanation: 'Enough capacity'}
+    const first = {batchId: 42, strategy: 'weighted_score' as const, feasibleCount: 1, recommendations: [
+      {rank: 1, locationId: 7, locationVersion: 0, locationCode: 'ST-07', distanceMeters: 12, explanation: 'Enough capacity', scoreBreakdown: null}
     ]};
     recommendMock.mockResolvedValueOnce(first).mockResolvedValueOnce({...first, recommendations: [
       {...first.recommendations[0], locationVersion: 1}
@@ -151,7 +169,7 @@ describe('ReceiveBatchPage', () => {
     await waitFor(() => expect(screen.queryByRole('button', {name: 'Refresh recommendations'})).toBeNull());
     expect(createBatchMock).toHaveBeenCalledTimes(1);
     expect(recommendMock).toHaveBeenCalledTimes(2);
-    expect(recommendMock).toHaveBeenLastCalledWith(42, expect.anything());
+    expect(recommendMock).toHaveBeenLastCalledWith({batchId: 42, strategy: 'weighted_score'}, expect.anything());
     expect(vi.mocked(confirmPlacement)).toHaveBeenCalledTimes(1);
     expect((screen.getByRole('button', {name: 'Confirm placement'}) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('radio', {name: /ST-07/}));
@@ -161,22 +179,22 @@ describe('ReceiveBatchPage', () => {
   });
   it('blocks further confirmation when the batch is no longer awaiting placement', async () => {
     createBatchMock.mockResolvedValue({id: 42} as Awaited<ReturnType<typeof createBatch>>);
-    recommendMock.mockResolvedValue({batchId: 42, strategy: 'optimized', feasibleCount: 1, recommendations: [
-      {rank: 1, locationId: 7, locationVersion: 0, locationCode: 'ST-07', distanceMeters: 12, explanation: 'Enough capacity'}
+    recommendMock.mockResolvedValue({batchId: 42, strategy: 'weighted_score' as const, feasibleCount: 1, recommendations: [
+      {rank: 1, locationId: 7, locationVersion: 0, locationCode: 'ST-07', distanceMeters: 12, explanation: 'Enough capacity', scoreBreakdown: null}
     ]});
     vi.mocked(confirmPlacement).mockRejectedValueOnce(new ApiError(409, 'BATCH_NOT_AWAITING_PUTAWAY'));
     renderPage(); fillValidFields(); submit();
     await screen.findByRole('radio', {name: /ST-07/});
     fireEvent.click(screen.getByRole('button', {name: 'Confirm placement'}));
-    await screen.findByText(/This batch is no longer awaiting placement/);
+    await screen.findByText(/This batch is no longer awaiting placement\. Check/);
     expect(screen.queryByRole('button', {name: 'Refresh recommendations'})).toBeNull();
     expect((screen.getByRole('button', {name: 'Confirm placement'}) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('shows server placement details and resets the form for another batch', async () => {
     createBatchMock.mockResolvedValue({id: 42} as Awaited<ReturnType<typeof createBatch>>);
-    recommendMock.mockResolvedValue({batchId: 42, strategy: 'optimized', feasibleCount: 1, recommendations: [
-      {rank: 1, locationId: 7, locationVersion: 0, locationCode: 'ST-07', distanceMeters: 12, explanation: 'Enough capacity'}
+    recommendMock.mockResolvedValue({batchId: 42, strategy: 'weighted_score' as const, feasibleCount: 1, recommendations: [
+      {rank: 1, locationId: 7, locationVersion: 0, locationCode: 'ST-07', distanceMeters: 12, explanation: 'Enough capacity', scoreBreakdown: null}
     ]});
     vi.mocked(confirmPlacement).mockResolvedValue({movementId: 81, batchId: 42, locationId: 7,
       locationCode: 'ST-07', status: 'placed', occupiedVolumeDm3: 150, occupiedWeightKg: 75,

@@ -45,16 +45,38 @@ class RecommendationServiceTest {
                 List.of(new NearestFeasibleStrategy(), new PickFrequencyStrategy(new LatestProductClassificationRepository(jdbc)), new WeightedScoreStrategy(new LatestProductClassificationRepository(jdbc), configProvider)), CLOCK);
     }
 
+
     private Location location(long id, int distance, int freeVolume) {
         Location l = mock(Location.class);
+        Zone zone = mock(Zone.class);
+
         lenient().when(l.getId()).thenReturn(id);
         lenient().when(l.getCode()).thenReturn("ST-" + id);
-        lenient().when(l.getDistanceToReceivingM()).thenReturn(BigDecimal.valueOf(distance));
-        lenient().when(l.getDistanceToPickingM()).thenReturn(BigDecimal.valueOf(distance));
-        lenient().when(l.getVolumeCapacityDm3()).thenReturn(BigDecimal.valueOf(freeVolume));
-        lenient().when(l.getOccupiedVolumeDm3()).thenReturn(BigDecimal.ZERO);
+
+        lenient().when(l.getZone()).thenReturn(zone);
+        lenient().when(zone.getTierToPicking())
+                .thenReturn(AccessTier.FAST);
+        lenient().when(zone.getTierToShipping())
+                .thenReturn(AccessTier.FAST);
+
+        lenient().when(l.getDistanceToReceivingM())
+                .thenReturn(BigDecimal.valueOf(distance));
+        lenient().when(l.getDistanceToPickingM())
+                .thenReturn(BigDecimal.valueOf(distance));
+
+        lenient().when(l.getVolumeCapacityDm3())
+                .thenReturn(BigDecimal.valueOf(freeVolume));
+        lenient().when(l.getOccupiedVolumeDm3())
+                .thenReturn(BigDecimal.ZERO);
+
+        lenient().when(l.getMaxWeightKg())
+                .thenReturn(BigDecimal.valueOf(100));
+        lenient().when(l.getOccupiedWeightKg())
+                .thenReturn(BigDecimal.valueOf(20));
+
         return l;
     }
+
 
     private void setupBatch(LocalDate expiry, Location... candidateLocations) {
         Warehouse warehouse = mock(Warehouse.class);
@@ -67,6 +89,7 @@ class RecommendationServiceTest {
         when(batch.getProduct()).thenReturn(product);
         lenient().when(batch.getExpiryDate()).thenReturn(expiry);
         lenient().when(batch.getVolumeDm3()).thenReturn(BigDecimal.TEN);
+        lenient().when(batch.getWeightKg()).thenReturn(BigDecimal.valueOf(5));
         when(batches.findById(1L)).thenReturn(Optional.of(batch));
         when(locations.findByWarehouseIdAndIsActiveTrue(1L)).thenReturn(List.of(candidateLocations));
         lenient().when(constraints.check(eq(1L), anyLong())).thenAnswer(inv -> {
@@ -136,6 +159,19 @@ class RecommendationServiceTest {
         var result = service.recommend(1L, 5, "weighted_score");
         assertEquals(1, result.feasibleCount());
         assertEquals(2L, result.recommendations().getFirst().locationId());
+    }
+
+    @Test
+    void capacityIsIncludedForAllStrategies() {
+        setupBatch(null, location(1, 10, 100));
+        classification("A", "X");
+        for (String strategy : List.of("nearest_feasible", "pick_frequency", "weighted_score")) {
+            var item = service.recommend(1L, 1, strategy).recommendations().getFirst();
+            assertEquals(BigDecimal.valueOf(100), item.freeVolumeDm3());
+            assertEquals(BigDecimal.valueOf(80), item.freeWeightKg());
+            assertEquals(BigDecimal.valueOf(90), item.remainingVolumeDm3());
+            assertEquals(BigDecimal.valueOf(75), item.remainingWeightKg());
+        }
     }
 
     @Test

@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart TD
-  A[Sign in as operator] --> B[Enter product ID, batch code, quantity and optional expiry]
+  A[Sign in as operator] --> B[Enter product ID, batch code, quantity, optional expiry and strategy]
   B --> C[Register batch]
   C --> D[Request recommendations]
   D --> E{Feasible candidate?}
@@ -27,3 +27,5 @@ If recommendation retrieval fails after registration, retry for the existing bat
 Open Movement history from navigation; warehouse 1 is the initial filter. Enter optional product/location IDs and dates, select page size and apply. Review results, move between pages or reset filters. Empty results and load failures are shown separately. Business manager and admin are denied; unauthenticated users must sign in.
 
 The current UI supports initial putaway, not a general relocation or override-reason workflow.
+
+Weighted Score is the UI default. Ranked cards show free and projected remaining capacity; weighted cards additionally show factor contributions. Refresh preserves the batch and strategy. Expired or already placed batches cannot be confirmed again.

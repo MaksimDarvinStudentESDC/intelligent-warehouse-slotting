@@ -26,15 +26,16 @@ test('receives a batch and shows ranked location recommendations', async ({ page
   });
 
   await page.route('**/api/recommendations/batches/42*', async (route) => {
+    expect(new URL(route.request().url()).searchParams.get('strategy')).toBe('weighted_score');
     recommendationRequested = true;
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        batchId: 42, strategy: 'ABC_XYZ', feasibleCount: 1,
+        batchId: 42, strategy: 'weighted_score', feasibleCount: 1,
         recommendations: [{
           rank: 1, locationVersion: 0, locationId: 12, locationCode: 'ST-12',
-          distanceMeters: 18.5, explanation: 'Compatible location with available capacity',
+          distanceMeters: 18.5, explanation: 'Compatible location with available capacity', scoreBreakdown: null,
         }],
       }),
     });

@@ -9,7 +9,7 @@
 
 Follow a complete, reproducible API workflow: create a product, register an incoming batch, list the warehouse's batches and active locations, verify hard constraints, request ranked placement recommendations, and optionally run ABC/XYZ classification.
 
-This tutorial uses the currently implemented `nearest_feasible` recommendation strategy. **It does not place stock into a location**: no putaway-confirmation endpoint is currently exposed.
+This tutorial preserves the historical nearest-feasible example. Recommendation requests do not place stock; the separate POST `/api/placements/confirm` endpoint confirms placement.
 
 ## Before you start
 
@@ -254,7 +254,7 @@ curl -i -H "Authorization: Bearer $OPERATOR_TOKEN" 'http://localhost:8080/api/re
 
 The version fields above are illustrative additions to the historical response; use actual returned versions.
 
-**Interpretation:** Eight locations failed hard constraints, leaving four feasible candidates. The implemented `nearest_feasible` strategy ranks them by ascending distance to picking. Since only four are feasible, `topN=5` returns four recommendations. This is **not** confirmation that stock was moved or that the weighted strategy was exercised.
+**Interpretation:** Eight locations failed hard constraints, leaving four feasible candidates. The historical response used picking distance. The current `nearest_feasible` implementation ranks by receiving distance; the historical example is not a current regression fixture. Since only four are feasible, `topN=5` returns four recommendations. This is **not** confirmation that stock was moved or that the weighted strategy was exercised.
 
 ## Step 7 — Confirm placement
 
@@ -343,3 +343,15 @@ The observed error body uses Spring Boot's standard fields (`timestamp`, `status
 - [Manual validation report](./validation-results.md)
 
 **Note:** Example IDs and historical test responses are evidence from the validation dataset, not guaranteed outputs in a new database. Use the IDs and locations returned by your own API calls.
+
+## Current recommendation workflow
+
+As an operator, request `GET /api/recommendations/batches/13?topN=9&strategy=weighted_score` (use an existing batch ID). Substitute `nearest_feasible` or `pick_frequency` to compare strategies. The default is `nearest_feasible`, and topN defaults to 5 (range 1–100). Weighted responses include normalized scores and contributions.
+
+To confirm a selected recommendation, POST `/api/placements/confirm` with its batchId, locationId and locationVersion. A successful request returns 201 and changes inventory. Do not confirm when comparing strategies on the same initial state. Expired batches return 400 on recommendation requests and 409 `BATCH_EXPIRED` on otherwise valid confirmation requests.
+
+See [ranking algorithms](../architecture/recommendation-engine.md).
+
+### Capacity and receiving UI (Stage 5)
+
+All three strategies return `freeVolumeDm3`, `freeWeightKg`, `remainingVolumeDm3`, and `remainingWeightKg` per ranked item. For a batch of 60 dm³ and 30 kg, a location with 120 dm³ and 75 kg free has projected remaining capacity of 60 dm³ and 45 kg. Ranking does not reserve capacity. Confirm using `locationVersion`; refresh after a recoverable conflict. The UI explicitly requests `weighted_score` by default, but API callers omitting strategy still receive B1. Historical examples above may omit fields added later.

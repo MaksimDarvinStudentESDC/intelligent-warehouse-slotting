@@ -193,6 +193,7 @@ Current migrations:
 | `V1__create_schema.sql` | Creates the initial database schema, tables, types and relationships |
 | `V2__add_constraints_and_logic.sql` | Adds additional constraints, indexes, functions, triggers and views |
 | `V3__insert_reference_data.sql` | Inserts initial reference data, including placement strategy configurations |
+| `V4__insert_initial_weighted_score_config.sql` | Seeds the default weighted-score configuration |
 
 Flyway tracks executed migrations in the `flyway_schema_history` table.
 
@@ -278,3 +279,6 @@ The database schema, initial migration scripts, additional integrity rules, data
 Clean database deployment and role permission checks have been successfully verified.
 
 Population of the database with demonstration warehouse data, products, batches and outbound history is postponed until the current database version is reviewed and approved by the project supervisor.
+## Runtime scoring configuration
+
+V4 seeds `weighted_score` with `w_distance=0.3500`, `w_class=0.2500`, `w_shelf_life=0.2500`, `w_density=0.1500`, `low_shelf_life_days=30`, `top_n=5`, `is_default=true`. The provider loads the default weighted row once per nonempty ranking; the API topN is independent of the stored top_n. Missing or invalid configuration fails rather than falling back silently. See [algorithm reference](../architecture/recommendation-engine.md).

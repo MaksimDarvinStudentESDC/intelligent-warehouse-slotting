@@ -3,6 +3,7 @@ package com.warehouse.slotting.service;
 import com.warehouse.slotting.exception.UseCaseException;
 import com.warehouse.slotting.dto.ConstraintCheckResponse;
 import com.warehouse.slotting.dto.RecommendationResponse;
+import com.warehouse.slotting.dto.RecommendationItemResponse;
 import com.warehouse.slotting.entity.Batch;
 import com.warehouse.slotting.entity.Location;
 import com.warehouse.slotting.repository.BatchRepository;
@@ -70,7 +71,18 @@ public class RecommendationService {
                     return check.feasible();
                 }).toList();
 
-        return new RecommendationResponse(batchId, strategy, feasible.size(),
-                ranking.rank(batch, feasible, topN, context));
+        Map<Long, Location> byId = feasible.stream()
+                .collect(Collectors.toMap(Location::getId, Function.identity()));
+        var recommendations = ranking.rank(batch, feasible, topN, context).stream()
+                .map(item -> {
+                    Location location = Objects.requireNonNull(byId.get(item.locationId()));
+                    var freeVolume = location.getVolumeCapacityDm3().subtract(location.getOccupiedVolumeDm3());
+                    var freeWeight = location.getMaxWeightKg().subtract(location.getOccupiedWeightKg());
+                    return new RecommendationItemResponse(item.rank(), item.locationId(), item.locationCode(),
+                            item.distanceMeters(), item.explanation(), item.scoreBreakdown(), item.locationVersion(),
+                            freeVolume, freeWeight, freeVolume.subtract(batch.getVolumeDm3()),
+                            freeWeight.subtract(batch.getWeightKg()));
+                }).toList();
+        return new RecommendationResponse(batchId, strategy, feasible.size(), recommendations);
     }
 }

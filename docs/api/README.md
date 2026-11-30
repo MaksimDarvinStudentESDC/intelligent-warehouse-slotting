@@ -305,3 +305,11 @@ Open the URL displayed by Vite, normally `http://localhost:5173`. Keep the backe
 Database credentials must be provided through environment variables and must not be committed to the repository. This setup is intended for local development and educational evaluation. Database roles provide separation of database privileges; they do not replace HTTP authentication or application-level authorization.
 
 Application authentication uses BCrypt and HS256 JWTs. Authorization checks the current active database account and role. Use HTTPS outside local development. Client logout does not revoke an already issued token; no refresh or revocation endpoint is implemented. Disable temporary Spring Security DEBUG logging before non-local deployment.
+
+## 16. Recommendation Engine
+
+The operator endpoint `GET /api/recommendations/batches/{batchId}` accepts `strategy` (`nearest_feasible`, `pick_frequency`, `weighted_score`) and `topN` (1–100, default 5). The default strategy is nearest feasible. All strategies share feasibility filtering and expiry validation. See [algorithm and configuration reference](../architecture/recommendation-engine.md).
+
+### Capacity and receiving UI (Stage 5)
+
+All three strategies return `freeVolumeDm3`, `freeWeightKg`, `remainingVolumeDm3`, and `remainingWeightKg` per ranked item. For a batch of 60 dm³ and 30 kg, a location with 120 dm³ and 75 kg free has projected remaining capacity of 60 dm³ and 45 kg. Ranking does not reserve capacity. Confirm using `locationVersion`; refresh after a recoverable conflict. The UI explicitly requests `weighted_score` by default, but API callers omitting strategy still receive B1. Historical examples above may omit fields added later.
