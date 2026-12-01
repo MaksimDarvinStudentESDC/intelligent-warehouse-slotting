@@ -53,7 +53,7 @@ class SecurityIntegrationTest {
         account(role,true);
         when(movements.history(1L,null,null,null,null,0,20)).thenReturn(org.springframework.data.domain.Page.empty(org.springframework.data.domain.PageRequest.of(0,20)));
         when(auth.getCurrentUser(1L)).thenReturn(new UserResponse(1L,"test","Test",role));
-        when(recommendations.recommend(1L,5,"nearest_feasible")).thenReturn(new com.warehouse.slotting.dto.RecommendationResponse(1L,"nearest_feasible",0,List.of()));
+        when(recommendations.recommend(1L,null,"nearest_feasible")).thenReturn(new com.warehouse.slotting.dto.RecommendationResponse(1L,"nearest_feasible",0,List.of()));
         var request=request(HttpMethod.valueOf(method),path).header("Authorization","Bearer test-token");
         if (method.equals("POST")) {
             request.contentType("application/json").content("[]");

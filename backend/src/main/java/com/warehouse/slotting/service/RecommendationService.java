@@ -1,12 +1,12 @@
 package com.warehouse.slotting.service;
 
 import com.warehouse.slotting.exception.UseCaseException;
-import com.warehouse.slotting.dto.ConstraintCheckResponse;
 import com.warehouse.slotting.dto.RecommendationResponse;
 import com.warehouse.slotting.dto.RecommendationItemResponse;
 import com.warehouse.slotting.entity.Batch;
 import com.warehouse.slotting.entity.Location;
 import com.warehouse.slotting.repository.BatchRepository;
+import com.warehouse.slotting.repository.StrategyConfigRepository;
 import com.warehouse.slotting.repository.LocationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,9 +26,12 @@ public class RecommendationService {
     private final HardConstraintsService constraints;
     private final Map<String, RankingStrategy> strategies;
     private final Clock clock;
+    private final StrategyConfigRepository configs;
 
     public RecommendationService(BatchRepository batches, LocationRepository locations,
-                                 HardConstraintsService constraints, List<RankingStrategy> strategies, Clock clock) {
+                                 HardConstraintsService constraints, List<RankingStrategy> strategies, Clock clock,
+                                 StrategyConfigRepository configs) {
+        this.configs = Objects.requireNonNull(configs, "configs");
         this.batches = batches;
         this.locations = locations;
         this.constraints = constraints;
@@ -43,8 +46,16 @@ public class RecommendationService {
     }
 
     @Transactional(readOnly = true)
-    public RecommendationResponse recommend(Long batchId, int topN, String strategy) {
-        return recommend(batchId, topN, strategy, new EvaluationContext(LocalDate.now(clock)));
+    public RecommendationResponse recommend(Long batchId, Integer topN, String strategy) {
+        if (strategy == null || !strategies.containsKey(strategy)) {
+            throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT, "Unsupported strategy: " + strategy);
+        }
+        int limit = topN == null ? configs.findDefaultTopN()
+                .orElseThrow(() -> new IllegalStateException("Default strategy configuration not found")) : topN;
+        if (topN == null && (limit < 1 || limit > 100)) {
+            throw new IllegalStateException("Configured top_n must be between 1 and 100");
+        }
+        return recommend(batchId, limit, strategy, new EvaluationContext(LocalDate.now(clock)));
     }
 
     @Transactional(readOnly = true)
@@ -65,11 +76,8 @@ public class RecommendationService {
         }
         Long warehouseId = batch.getProduct().getWarehouse().getId();
 
-        List<Location> feasible = locations.findByWarehouseIdAndIsActiveTrue(warehouseId).stream()
-                .filter(location -> {
-                    ConstraintCheckResponse check = constraints.check(batchId, location.getId());
-                    return check.feasible();
-                }).toList();
+        List<Location> feasible = constraints.filterFeasible(batch,
+                locations.findByWarehouseIdAndIsActiveTrue(warehouseId));
 
         Map<Long, Location> byId = feasible.stream()
                 .collect(Collectors.toMap(Location::getId, Function.identity()));

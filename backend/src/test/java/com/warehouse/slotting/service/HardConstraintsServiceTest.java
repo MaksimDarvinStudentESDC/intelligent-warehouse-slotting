@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -65,6 +66,36 @@ class HardConstraintsServiceTest {
         lenient().when(location.getMaxLengthMm()).thenReturn(300);
         lenient().when(location.getMaxWidthMm()).thenReturn(250);
         lenient().when(location.getMaxHeightMm()).thenReturn(200);
+    }
+
+    @Test
+    void bulkRejectsConflictingLocationWithOneQuery() {
+        when(product.getCompatibilityGroup()).thenReturn(compatibilityGroup);
+        when(compatibilityGroup.getId()).thenReturn(5L);
+        when(jdbc.queryForList(anyString(), eq(Long.class), eq(1L), eq(5L), eq(5L)))
+                .thenReturn(List.of(6L));
+        assertTrue(service.filterFeasible(batch, List.of(location)).isEmpty());
+        verify(jdbc, times(1)).queryForList(anyString(), eq(Long.class), eq(1L), eq(5L), eq(5L));
+        verifyNoMoreInteractions(jdbc);
+        verifyNoInteractions(batches, locations);
+    }
+
+    @Test
+    void bulkWithoutGroupSkipsSqlAndChecksCapacity() {
+        assertEquals(List.of(location), service.filterFeasible(batch, List.of(location)));
+        when(location.getOccupiedVolumeDm3()).thenReturn(decimal("200"));
+        assertTrue(service.filterFeasible(batch, List.of(location)).isEmpty());
+        verifyNoInteractions(jdbc, batches, locations);
+    }
+
+    @Test
+    void bulkCompatibleLocationIsAccepted() {
+        when(product.getCompatibilityGroup()).thenReturn(compatibilityGroup);
+        when(compatibilityGroup.getId()).thenReturn(5L);
+        when(jdbc.queryForList(anyString(), eq(Long.class), eq(1L), eq(5L), eq(5L)))
+                .thenReturn(List.of());
+        assertEquals(List.of(location), service.filterFeasible(batch, List.of(location)));
+        verifyNoInteractions(batches, locations);
     }
 
     @Test

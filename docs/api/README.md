@@ -308,7 +308,7 @@ Application authentication uses BCrypt and HS256 JWTs. Authorization checks the 
 
 ## 16. Recommendation Engine
 
-The operator endpoint `GET /api/recommendations/batches/{batchId}` accepts `strategy` (`nearest_feasible`, `pick_frequency`, `weighted_score`) and `topN` (1–100, default 5). The default strategy is nearest feasible. All strategies share feasibility filtering and expiry validation. See [algorithm and configuration reference](../architecture/recommendation-engine.md).
+The operator endpoint `GET /api/recommendations/batches/{batchId}` accepts `strategy` (`nearest_feasible`, `pick_frequency`, `weighted_score`) and `topN` (1–100; omitted value comes from the active database configuration, initially 5). The default strategy is nearest feasible. All strategies share feasibility filtering and expiry validation. See [algorithm and configuration reference](../architecture/recommendation-engine.md).
 
 ### Capacity and receiving UI (Stage 5)
 

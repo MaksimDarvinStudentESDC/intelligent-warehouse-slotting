@@ -1,0 +1,4 @@
+﻿"Scenario","Locations","Strategy","Requests","Success","Errors","ValidationErrors","MinMs","AvgMs","P50Ms","P95Ms","P99Ms","MaxMs","ExpectedFeasible","Feasible","Returned","Result"
+"C3","1000","nearest_feasible","100","100","0","0","814,52","1366,89","1127,88","2594,02","5327,89","7129,23","992","992","5","FAIL"
+"C3","1000","pick_frequency","100","100","0","0","767,3","995,14","956,61","1368,83","1489,99","1774,08","992","992","5","FAIL"
+"C3","1000","weighted_score","100","100","0","0","780,96","1113,32","1073,73","1394,23","1521,02","1539,78","992","992","5","FAIL"

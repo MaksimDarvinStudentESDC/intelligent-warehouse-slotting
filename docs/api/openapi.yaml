@@ -592,6 +592,8 @@ paths:
                 status: 404
                 error: Not Found
                 path: /api/recommendations/batches/5
+        '500':
+          description: Internal error, including missing or invalid default configuration; response body is not guaranteed.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -608,12 +610,11 @@ paths:
       - name: topN
         in: query
         required: false
-        description: Maximum number of recommendations (default 5, allowed 1–100).
+        description: Maximum number of recommendations (allowed 1–100). If omitted, uses top_n from the active default strategy configuration for all ranking strategies.
         schema:
           type: integer
           minimum: 1
           maximum: 100
-          default: 5
         example: 5
       - name: strategy
         in: query
@@ -676,7 +677,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/SpringBootErrorResponse'
         '409':
-          description: Placement conflict (stale recommendation, already placed batch, warehouse mismatch or failed hard constraints)
+          description: Placement conflict (stale recommendation, already placed batch, warehouse mismatch, expired batch (BATCH_EXPIRED) or failed hard constraints)
           content:
             application/json:
               schema:
@@ -1025,7 +1026,7 @@ components:
           example: []
     RecommendationItemResponse:
       type: object
-      required: [freeVolumeDm3, freeWeightKg, remainingVolumeDm3, remainingWeightKg]
+      required: [rank, locationId, locationCode, distanceMeters, explanation, scoreBreakdown, locationVersion, freeVolumeDm3, freeWeightKg, remainingVolumeDm3, remainingWeightKg]
       properties:
         rank:
           type: integer
@@ -1073,6 +1074,7 @@ components:
           example: 50
     RecommendationResponse:
       type: object
+      required: [batchId, strategy, feasibleCount, recommendations]
       properties:
         batchId:
           type: integer

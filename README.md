@@ -40,7 +40,7 @@ Implemented functionality:
 - Frontend strategy selection (weighted default), ranked cards, capacity snapshots and projected remaining capacity.
 - Transactional placement confirmation and movement history.
 
-Remaining work includes complete warehouse/catalog management, reproducible simulation, KPI comparison and performance validation.
+Remaining work includes complete warehouse/catalog management, reproducible simulation, KPI comparison and full experimental validation.
 
 ## Project Structure
 
@@ -51,7 +51,7 @@ Remaining work includes complete warehouse/catalog management, reproducible simu
 
 ## Project Status
 
-The backend recommendation engine and placement workflow are implemented. The receiving frontend integrates all three strategies, explanations, capacity and confirmation. Experimental validation and remaining catalog/analytics workflows are pending.
+The backend recommendation engine and placement workflow are implemented. The receiving frontend integrates all three strategies, explanations, capacity and confirmation. Local sequential performance testing passed at 1,000 locations after bulk compatibility optimization. Full experimental validation, concurrent PostgreSQL tests and remaining catalog/analytics workflows are pending.
 
 ## Getting Started and Documentation
 
@@ -61,6 +61,7 @@ The backend recommendation engine and placement workflow are implemented. The re
 - [E4/E5 requirements traceability](docs/requirements/recommendation-traceability.md)
 - [Backend architecture](docs/architecture/backend-architecture.md)
 - [Database](docs/database/database.md)
+- [Performance results and limitations](docs/testing/recommendation-performance.md)
 - [Validation evidence](docs/api/validation-results.md)
 
 Run `mvn clean verify` from `backend/` to execute the backend checks and JaCoCo gate.

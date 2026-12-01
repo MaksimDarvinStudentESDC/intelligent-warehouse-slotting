@@ -12,7 +12,7 @@ public class RecommendationController {
 
     @GetMapping("/batches/{batchId}")
     public RecommendationResponse recommend(@PathVariable Long batchId,
-            @RequestParam(defaultValue = "5") int topN,
+            @RequestParam(required = false) Integer topN,
             @RequestParam(defaultValue = "nearest_feasible") String strategy) {
         return service.recommend(batchId, topN, strategy);
     }

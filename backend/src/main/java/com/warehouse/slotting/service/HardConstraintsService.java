@@ -12,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Predicate;
 
 @Service
 public class HardConstraintsService {
@@ -31,6 +33,25 @@ public class HardConstraintsService {
                 .orElseThrow(() -> new UseCaseException(UseCaseException.Kind.NOT_FOUND, "Batch not found"));
         Location location = locations.findById(locationId)
                 .orElseThrow(() -> new UseCaseException(UseCaseException.Kind.NOT_FOUND, "Location not found"));
+        return evaluate(batchId, batch, location, id -> {
+            CompatibilityGroup group = batch.getProduct().getCompatibilityGroup();
+            return group != null && compatibility.hasConflict(id, group.getId());
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public List<Location> filterFeasible(Batch batch, List<Location> candidates) {
+        if (candidates.isEmpty()) return List.of();
+        CompatibilityGroup group = batch.getProduct().getCompatibilityGroup();
+        Set<Long> conflicts = group == null ? Set.of() :
+                compatibility.findConflictingLocationIds(batch.getProduct().getWarehouse().getId(), group.getId());
+        return candidates.stream()
+                .filter(location -> evaluate(batch.getId(), batch, location, conflicts::contains).feasible())
+                .toList();
+    }
+
+    private ConstraintCheckResponse evaluate(Long batchId, Batch batch, Location location,
+                                             Predicate<Long> hasConflict) {
         List<String> reasons = new ArrayList<>();
 
         if (!batch.getProduct().getWarehouse().getId().equals(location.getWarehouse().getId())) {
@@ -50,10 +71,7 @@ public class HardConstraintsService {
         boolean fits = fits(product.getLengthMm(), product.getWidthMm(), product.getHeightMm(), location);
         if (!fits) reasons.add("DIMENSIONS_EXCEEDED");
 
-        CompatibilityGroup group = product.getCompatibilityGroup();
-        if (group != null) {
-            if (compatibility.hasConflict(locationId, group.getId())) reasons.add("INCOMPATIBLE_PRODUCTS");
-        }
+        if (hasConflict.test(location.getId())) reasons.add("INCOMPATIBLE_PRODUCTS");
         return result(batchId, location, reasons);
     }
 

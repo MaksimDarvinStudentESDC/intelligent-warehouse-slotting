@@ -1,10 +1,10 @@
 package com.warehouse.slotting.service;
 
 import com.warehouse.slotting.exception.UseCaseException;
-import com.warehouse.slotting.dto.ConstraintCheckResponse;
 import com.warehouse.slotting.dto.RecommendationResponse;
 import com.warehouse.slotting.entity.*;
 import com.warehouse.slotting.repository.BatchRepository;
+import com.warehouse.slotting.repository.StrategyConfigRepository;
 import com.warehouse.slotting.repository.LocationRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +35,7 @@ class RecommendationServiceTest {
     @Mock LocationRepository locations;
     @Mock HardConstraintsService constraints;
     @Mock JdbcTemplate jdbc;
+    @Mock StrategyConfigRepository configs;
     private RecommendationService service;
 
     @BeforeEach
@@ -42,7 +43,7 @@ class RecommendationServiceTest {
         var configProvider = mock(WeightedScoreConfigProvider.class);
         lenient().when(configProvider.loadDefault()).thenReturn(WeightedScoreConfig.defaults());
         service = new RecommendationService(batches, locations, constraints,
-                List.of(new NearestFeasibleStrategy(), new PickFrequencyStrategy(new LatestProductClassificationRepository(jdbc)), new WeightedScoreStrategy(new LatestProductClassificationRepository(jdbc), configProvider)), CLOCK);
+                List.of(new NearestFeasibleStrategy(), new PickFrequencyStrategy(new LatestProductClassificationRepository(jdbc)), new WeightedScoreStrategy(new LatestProductClassificationRepository(jdbc), configProvider)), CLOCK, configs);
     }
 
 
@@ -92,16 +93,55 @@ class RecommendationServiceTest {
         lenient().when(batch.getWeightKg()).thenReturn(BigDecimal.valueOf(5));
         when(batches.findById(1L)).thenReturn(Optional.of(batch));
         when(locations.findByWarehouseIdAndIsActiveTrue(1L)).thenReturn(List.of(candidateLocations));
-        lenient().when(constraints.check(eq(1L), anyLong())).thenAnswer(inv -> {
-            Long id = inv.getArgument(1);
-            return new ConstraintCheckResponse(1L, id, "ST-" + id, true, List.of());
-        });
+        lenient().when(constraints.filterFeasible(eq(batch), anyList()))
+                .thenAnswer(inv -> inv.getArgument(1));
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void classification(String abc, String xyz) {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(1L), eq(1L)))
                 .thenReturn(List.of(new ProductClasses(abc, xyz)));
+    }
+
+    @Test
+    void omittedTopNUsesConfiguredLimitForAllStrategies() {
+        setupBatch(null, location(1, 10, 100), location(2, 20, 100), location(3, 30, 100));
+        classification("A", "X");
+        when(configs.findDefaultTopN()).thenReturn(Optional.of(2));
+        for (String strategy : List.of("nearest_feasible", "pick_frequency", "weighted_score")) {
+            var result = service.recommend(1L, null, strategy);
+            assertEquals(2, result.recommendations().size());
+            assertEquals(3, result.feasibleCount());
+        }
+        verify(configs, times(3)).findDefaultTopN();
+    }
+
+    @Test
+    void explicitTopNBypassesConfiguration() {
+        setupBatch(null, location(1, 10, 100), location(2, 20, 100));
+        assertEquals(1, service.recommend(1L, 1, "nearest_feasible").recommendations().size());
+        verifyNoInteractions(configs);
+    }
+
+    @Test
+    void missingDefaultConfigurationFailsClearly() {
+        when(configs.findDefaultTopN()).thenReturn(Optional.empty());
+        assertThrows(IllegalStateException.class, () -> service.recommend(1L, null, "nearest_feasible"));
+        verifyNoInteractions(batches, locations, constraints);
+    }
+
+    @Test
+    void invalidConfiguredLimitFailsClearly() {
+        when(configs.findDefaultTopN()).thenReturn(Optional.of(101));
+        assertThrows(IllegalStateException.class, () -> service.recommend(1L, null, "nearest_feasible"));
+        verifyNoInteractions(batches, locations, constraints);
+    }
+
+    @Test
+    void explicitUpperBoundIsValidated() {
+        assertEquals(UseCaseException.Kind.INVALID_INPUT, assertThrows(UseCaseException.class,
+                () -> service.recommend(1L, 101, "nearest_feasible")).kind());
+        verifyNoInteractions(configs);
     }
 
     @Test
@@ -153,8 +193,8 @@ class RecommendationServiceTest {
         Location near = location(1, 10, 20);
         Location far = location(2, 20, 20);
         setupBatch(null, near, far);
-        when(constraints.check(1L, 1L))
-                .thenReturn(new ConstraintCheckResponse(1L, 1L, "ST-1", false, List.of("CAPACITY")));
+        when(constraints.filterFeasible(any(Batch.class), eq(List.of(near, far))))
+                .thenReturn(List.of(far));
         classification("A", "X");
         var result = service.recommend(1L, 5, "weighted_score");
         assertEquals(1, result.feasibleCount());

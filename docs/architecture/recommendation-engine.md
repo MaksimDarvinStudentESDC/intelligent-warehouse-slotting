@@ -27,7 +27,7 @@ Total S = w_distance D + w_class C + w_shelf_life E + w_density U. The response 
 
 ## Configuration
 
-`WeightedScoreConfigProvider` reads the default weighted_score row via `StrategyConfigRepository` once per nonempty ranking. V4 initial values: 0.35, 0.25, 0.25, 0.15; horizon 30 days. Java requires finite weights in [0,1], sum within 1e-9 of 1, positive horizon. Missing configuration fails. The API does not expose a configuration editing endpoint or select a frozen experiment configuration. Stored top_n does not control API topN.
+`WeightedScoreConfigProvider` reads the default weighted_score row via `StrategyConfigRepository` once per nonempty ranking. V4 initial values: 0.35, 0.25, 0.25, 0.15; horizon 30 days. Java requires finite weights in [0,1], sum within 1e-9 of 1, positive horizon. Missing configuration fails. The API does not expose a configuration editing endpoint or select a frozen experiment configuration. If topN is omitted, RecommendationService reads top_n from the single active default configuration, for all strategies. Explicit topN overrides it. The initial value is 5; allowed range is 1–100. Missing or invalid default configuration fails. The frontend omits topN.
 
 ## Evaluation context and expiry policy
 
@@ -35,7 +35,7 @@ Total S = w_distance D + w_class C + w_shelf_life E + w_density U. The response 
 
 ## Reproducibility and limitations
 
-Explicit dates and deterministic tie-breaks support repeatable ranking for unchanged inputs. Classification is still the latest persisted run and configuration is live; neither is frozen by EvaluationContext. Full reproducibility requires fixed initial state, classification/configuration snapshots, arrival sequence and seed. The heuristic is not proof of KPI improvement. Experiment engine, performance validation and formal usability validation remain separate work. Frontend score presentation is implemented. Real PostgreSQL concurrency/rollback tests remain unverified. Missing or inconsistent scoring data may result in server errors; no custom 500 contract is guaranteed.
+Explicit dates and deterministic tie-breaks support repeatable ranking for unchanged inputs. Classification is still the latest persisted run and configuration is live; neither is frozen by EvaluationContext. Full reproducibility requires fixed initial state, classification/configuration snapshots, arrival sequence and seed. The heuristic is not proof of KPI improvement. Experiment engine and formal usability validation remain separate work. Local performance evidence is available in [performance results](../testing/recommendation-performance.md). Frontend score presentation is implemented. Real PostgreSQL concurrency/rollback tests remain unverified. Missing or inconsistent scoring data may result in server errors; no custom 500 contract is guaranteed.
 
 ## Verification
 
@@ -44,3 +44,11 @@ Run `mvn clean verify` in backend. Relevant tests: WeightedScoreCalculatorTest, 
 ## Capacity snapshot and frontend
 
 RecommendationService enriches ranked items for all strategies with freeVolumeDm3, freeWeightKg, remainingVolumeDm3 and remainingWeightKg. Free capacity equals the location limit minus current occupancy; remaining capacity subtracts the incoming batch volume or weight. These values are read-only projections, not reservations. Confirmation uses locationVersion and revalidates constraints. The frontend explicitly requests weighted_score by default, while the REST default remains nearest_feasible.
+
+## Bulk compatibility
+
+The shared filter retrieves conflicting location IDs once per request when the incoming product has a compatibility group, and skips that query otherwise. Membership checks reuse the same constraint evaluation logic as individual validation. Placement still revalidates individually after locking. This removes per-candidate compatibility queries, not all possible ORM queries. In-memory filtering and full sorting cost O(n + f log f), excluding database work.
+
+## Deferred technical debt
+
+Database and Java Top N and weight-sum validation differ; current valid settings are unaffected. Missing XYZ uses the X adjustment; coefficients are heuristic. Class C can still favor closer locations under default weights. Scores are relative to the feasible set, and exact floating-point comparisons govern ties. Configuration/classification snapshots and isolated simulation state remain necessary for experiments.

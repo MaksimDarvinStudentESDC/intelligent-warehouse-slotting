@@ -41,7 +41,7 @@ class RecommendationControllerWebIntegrationTest {
     @Test
     void defaultStrategyReturnsNearestFeasibleJson() throws Exception {
         var item = new RecommendationItemResponse(1, 6L, "ST-06", new BigDecimal("21"), "Nearest feasible location", null, 0L);
-        when(recommendationService.recommend(1L, 5, "nearest_feasible"))
+        when(recommendationService.recommend(1L, null, "nearest_feasible"))
                 .thenReturn(new RecommendationResponse(1L, "nearest_feasible", 7, List.of(item)));
 
         mockMvc.perform(get("/api/recommendations/batches/{batchId}", 1L)
@@ -54,7 +54,7 @@ class RecommendationControllerWebIntegrationTest {
                 .andExpect(jsonPath("$.recommendations[0].locationCode").value("ST-06"))
                 .andExpect(jsonPath("$.recommendations[0].scoreBreakdown").value(org.hamcrest.Matchers.nullValue()));
 
-        verify(recommendationService).recommend(1L, 5, "nearest_feasible");
+        verify(recommendationService).recommend(1L, null, "nearest_feasible");
     }
 
     @Test
@@ -74,7 +74,7 @@ class RecommendationControllerWebIntegrationTest {
 
     @Test
     void invalidStrategyMapsBusinessExceptionTo400() throws Exception {
-        when(recommendationService.recommend(1L, 5, "invalid_strategy"))
+        when(recommendationService.recommend(1L, null, "invalid_strategy"))
                 .thenThrow(new UseCaseException(UseCaseException.Kind.INVALID_INPUT, "Unknown strategy"));
 
         mockMvc.perform(get("/api/recommendations/batches/1")
@@ -84,7 +84,7 @@ class RecommendationControllerWebIntegrationTest {
 
     @Test
     void missingBatchMapsBusinessExceptionTo404() throws Exception {
-        when(recommendationService.recommend(999L, 5, "nearest_feasible"))
+        when(recommendationService.recommend(999L, null, "nearest_feasible"))
                 .thenThrow(new UseCaseException(UseCaseException.Kind.NOT_FOUND, "Batch not found"));
 
         mockMvc.perform(get("/api/recommendations/batches/999"))
@@ -93,7 +93,7 @@ class RecommendationControllerWebIntegrationTest {
 
     @Test
     void conflictingRequestMapsBusinessExceptionTo409() throws Exception {
-        when(recommendationService.recommend(1L, 5, "weighted_score"))
+        when(recommendationService.recommend(1L, null, "weighted_score"))
                 .thenThrow(new UseCaseException(UseCaseException.Kind.CONFLICT, "Conflicting warehouse state"));
 
         mockMvc.perform(get("/api/recommendations/batches/1")

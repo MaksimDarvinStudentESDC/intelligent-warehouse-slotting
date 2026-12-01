@@ -38,3 +38,7 @@ flowchart TD
 ```
 
 The read-only service selects a strategy by key, creates an EvaluationContext from the injected Clock, validates expiry and passes the shared feasible candidates to the strategy. The calculator is independent of persistence. See [recommendation engine](recommendation-engine.md).
+
+## Stage 7 recommendation updates
+
+RecommendationService resolves omitted topN from StrategyConfigRepository and delegates to the common bulk feasibility filter. CompatibilityConflictRepository retrieves conflicting location IDs in one query for grouped products; ungrouped products skip it. The shared evaluator is reused by individual checks and placement. Ranking strategies are registered through constructor injection. Read-only transactions do not freeze classification or configuration across experiments. Potential lazy zone loads and database/Java validation differences are deferred.

@@ -309,3 +309,7 @@ Historical results above are retained. Subsequent manual evidence: batch #10, mo
 ## 29 November 2026 — recommendation regression evidence
 
 Historical examples above are retained as historical evidence, not current contract fixtures. Current batch 13 responses show nine feasible locations for B2 and weighted score; the earlier complete B1 response also shows nine. The final B1 excerpt is truncated. All strategies returned the same order: ST-02, ST-03, ST-05, ST-07, ST-08, ST-09, ST-10, ST-11, ST-12. Weighted totals were 0.8, 0.7475, 0.69, 0.5257142857, 0.4735, 0.395, 0.3305, 0.265, 0.1378571429. All expiry components were 0.5. Earlier manual checks returned 400 for expired recommendation requests and 409 BATCH_EXPIRED for placement; no movement for batch 13 was recorded. These observations do not establish comparative KPI improvement or concurrent transaction safety.
+
+## 1 December 2026 — Stage 7
+
+Batch 37: 37 feasible locations, three recommendations per strategy with configured Top N 3, seven weighted recommendations with explicit override, five after restoration. Weighted ST-03 score 0.8013157894736841 remained unchanged. Boundary and Maven regression checks were reported passing. See [performance results](../testing/recommendation-performance.md). Earlier picking-distance descriptions of B1 are historical, not the current receiving-distance contract.
