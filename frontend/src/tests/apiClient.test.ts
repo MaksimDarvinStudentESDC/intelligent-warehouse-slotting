@@ -1,5 +1,5 @@
-import {describe, it, expect} from 'vitest';
-import {ApiError, apiErrorReason, describeApiError} from '../services/apiClient';
+import { describe, it, expect } from 'vitest';
+import { ApiError, apiErrorReason, describeApiError } from '../services/apiClient';
 
 describe('API error presentation', () => {
   it('extracts structured errors and preserves plain codes', () => {

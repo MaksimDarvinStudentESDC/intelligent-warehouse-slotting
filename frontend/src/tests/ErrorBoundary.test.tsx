@@ -1,4 +1,3 @@
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import ErrorBoundary from '../components/feedback/ErrorBoundary';
@@ -21,9 +20,9 @@ function BrokenComponent({ shouldThrow }: { shouldThrow: boolean }) {
 describe('ErrorBoundary', () => {
   it('renders children normally', () => {
     render(
-        <ErrorBoundary>
-          <p>Normal content</p>
-        </ErrorBoundary>
+      <ErrorBoundary>
+        <p>Normal content</p>
+      </ErrorBoundary>,
     );
 
     expect(screen.getByText('Normal content')).toBeTruthy();
@@ -33,9 +32,9 @@ describe('ErrorBoundary', () => {
     console.error = vi.fn();
 
     render(
-        <ErrorBoundary>
-          <BrokenComponent shouldThrow />
-        </ErrorBoundary>
+      <ErrorBoundary>
+        <BrokenComponent shouldThrow />
+      </ErrorBoundary>,
     );
 
     expect(screen.getByRole('alert')).toBeTruthy();
@@ -56,16 +55,14 @@ describe('ErrorBoundary', () => {
     }
 
     render(
-        <ErrorBoundary>
-          <Recoverable />
-        </ErrorBoundary>
+      <ErrorBoundary>
+        <Recoverable />
+      </ErrorBoundary>,
     );
 
     broken = false;
 
-    fireEvent.click(
-        screen.getByRole('button', { name: /try again/i })
-    );
+    fireEvent.click(screen.getByRole('button', { name: /try again/i }));
 
     expect(screen.getByText('Recovered content')).toBeTruthy();
   });

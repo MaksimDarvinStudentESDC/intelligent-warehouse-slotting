@@ -53,6 +53,91 @@ Remaining work includes complete warehouse/catalog management, reproducible simu
 
 The backend recommendation engine and placement workflow are implemented. The receiving frontend integrates all three strategies, explanations, capacity and confirmation. Local sequential performance testing passed at 1,000 locations after bulk compatibility optimization. Full experimental validation, concurrent PostgreSQL tests and remaining catalog/analytics workflows are pending.
 
+## Quick start (Windows PowerShell)
+
+Prerequisites: JDK 25, Maven, Node.js 24 (tested with 24.13.0), npm, Docker with Compose v2, and PowerShell 5.1 or later. Run commands from the repository root unless stated otherwise.
+
+### 1. Configure the environment
+
+On a fresh clone only, copy `.env.example` to `.env`. Replace placeholder database passwords with local values. Keep the configured application and migrator role names unchanged. Generate a Base64 JWT secret (at least 32 decoded bytes):
+
+```powershell
+Copy-Item .env.example .env
+$bytes = New-Object byte[] 64
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$rng.Dispose()
+[Convert]::ToBase64String($bytes)
+```
+
+Paste the generated value into `JWT_SECRET` in `.env`. Do not commit this file. For these instructions use plain, unquoted KEY=VALUE entries, without inline comments.
+
+### 2. Start the isolated demo database
+
+```powershell
+docker compose -p warehouse-init-test -f docker-compose.init-test.yml up -d
+docker compose -p warehouse-init-test -f docker-compose.init-test.yml ps
+```
+
+Wait for healthy status. The initialization script creates database roles on an empty volume only. Flyway applies V1–V4 when the backend starts. Existing volumes are not reinitialized.
+
+### 3. Start the backend (terminal A, repository root)
+
+Docker Compose reads `.env`, but a host Maven process does not automatically import it. Load the local settings into this PowerShell session:
+
+```powershell
+Get-Content .env | ForEach-Object {
+    if ($_ -match '^([A-Za-z_][A-Za-z0-9_]*)=(.*)$') {
+        [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process')
+    }
+}
+$env:DB_URL = 'jdbc:postgresql://localhost:5434/warehouse_slotting'
+$env:SERVER_PORT = '8081'
+Set-Location backend
+mvn spring-boot:run
+```
+
+Wait for Flyway V4 and Tomcat on 8081. Keep this terminal running. Use the default database name in `.env.example` for these commands.
+
+### 4. Load demo data (terminal B, repository root)
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File database/scripts/load-demo-data.ps1
+```
+
+The loader targets the isolated database by default and runs ABC/XYZ classification via the backend. See [database instructions](database/README.md) for expected data and rerun behavior.
+
+### 5. Start frontend (terminal C, repository root)
+
+```powershell
+Set-Location frontend
+npm ci
+$env:VITE_API_PROXY_TARGET = 'http://localhost:8081'
+npm run dev
+```
+
+Open http://localhost:5173. Demo accounts (local only; all use `DemoLocal2026!`):
+
+| Login | Role | Demo access |
+| --- | --- | --- |
+| demo_operator | Operator | Receive batch, locations, movement history |
+| demo_manager | Manager | Locations, movement history; no receiving |
+| demo_planner | Planner | Classification API, locations, movement history |
+
+Import and strategy comparison pages remain placeholders. On a fresh seed, warehouse ID 1 has 42 locations; the free-space filter shows 41. Duplicate batch code `DEMO-SHELF-LONG` and an unknown product ID demonstrate readable error messages. Use a unique batch code for successful receiving.
+
+### Normal development environment
+
+Use `docker compose up -d` for the main database (5433), load `.env` into the backend terminal as above without the test DB override, and use backend port 8080 (`$env:SERVER_PORT = '8080'`). Vite defaults to 8080; remove a previous override with `Remove-Item Env:VITE_API_PROXY_TARGET -ErrorAction SilentlyContinue`. Seed only a dedicated local demo database with `-Environment Development` (confirmation required). Never reset an existing database merely to load fixtures.
+
+### Troubleshooting and checks
+
+For Vite `ECONNREFUSED` / HTTP 500, check `Test-NetConnection localhost -Port 8081` (or 8080 for development). Start the matching backend, set the proxy target in the same terminal as Vite and restart Vite. `mvn clean verify` builds/tests but does not keep a server running.
+
+From `frontend/`: `npm run lint`, `npm run format:check`, `npm run build`, `npm run test`. To apply formatting use `npm run format`. From `backend/`: `mvn clean verify`.
+
+Recorded local regression on 2026-12-01: 38 frontend tests and 232 backend tests passed; both builds succeeded and JaCoCo gates passed. One ESLint warning, a pending Prettier file check and dependency warnings were accepted. Playwright was not rerun. These results precede the restored loader; repeat the loader smoke test before publishing.
+
 ## Getting Started and Documentation
 
 - [Setup and API guide](docs/api/README.md)

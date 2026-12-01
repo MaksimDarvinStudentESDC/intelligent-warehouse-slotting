@@ -34,10 +34,17 @@ export default class ErrorBoundary extends Component<Props, State> {
 
     return (
       <main className="error-boundary-page" id="main-content">
-        <section className="error-boundary-card" role="alert" aria-labelledby="unexpected-error-title">
+        <section
+          className="error-boundary-card"
+          role="alert"
+          aria-labelledby="unexpected-error-title"
+        >
           <AlertTriangle size={32} aria-hidden="true" className="error-boundary-icon" />
           <h1 id="unexpected-error-title">Something went wrong</h1>
-          <p>An unexpected interface error occurred. Your warehouse data has not been changed by this screen.</p>
+          <p>
+            An unexpected interface error occurred. Your warehouse data has not been changed by this
+            screen.
+          </p>
           <div className="error-boundary-actions">
             <button type="button" className="error-boundary-primary" onClick={this.handleRetry}>
               <RotateCcw size={18} aria-hidden="true" /> Try again

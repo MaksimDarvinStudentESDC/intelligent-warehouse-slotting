@@ -31,3 +31,18 @@ Thumbs.db
 
 # Temporary files
 *.tmp
+
+# Generated frontend and IDE artifacts
+*.tsbuildinfo
+/frontend/test-results/
+/frontend/playwright-report/
+/frontend/playwright/.cache/
+/frontend/coverage/
+/out/
+
+# Local migration backups and scratch documentation
+/V1_backup.sql
+/V2_backup.sql
+/V3_backup.sql
+/migration-diff.txt
+/database/README.md.txt

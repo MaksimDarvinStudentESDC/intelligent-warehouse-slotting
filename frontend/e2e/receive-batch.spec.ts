@@ -1,4 +1,4 @@
-import {signIn} from './auth-helper';
+import { signIn } from './auth-helper';
 import { expect, test } from '@playwright/test';
 
 test('receives a batch and shows ranked location recommendations', async ({ page }) => {
@@ -18,9 +18,14 @@ test('receives a batch and shows ranked location recommendations', async ({ page
       status: 201,
       contentType: 'application/json',
       body: JSON.stringify({
-        id: 42, batchCode: 'E2E-BATCH-001', quantity: 5,
-        volumeDm3: 10, weightKg: 5, receivingDate: '2026-11-22',
-        expiryDate: null, status: 'RECEIVED',
+        id: 42,
+        batchCode: 'E2E-BATCH-001',
+        quantity: 5,
+        volumeDm3: 10,
+        weightKg: 5,
+        receivingDate: '2026-11-22',
+        expiryDate: null,
+        status: 'RECEIVED',
       }),
     });
   });
@@ -32,23 +37,46 @@ test('receives a batch and shows ranked location recommendations', async ({ page
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        batchId: 42, strategy: 'weighted_score', feasibleCount: 1,
-        recommendations: [{
-          rank: 1, locationVersion: 0, locationId: 12, locationCode: 'ST-12',
-          distanceMeters: 18.5, explanation: 'Compatible location with available capacity', scoreBreakdown: null,
-        }],
+        batchId: 42,
+        strategy: 'weighted_score',
+        feasibleCount: 1,
+        recommendations: [
+          {
+            rank: 1,
+            locationVersion: 0,
+            locationId: 12,
+            locationCode: 'ST-12',
+            distanceMeters: 18.5,
+            explanation: 'Compatible location with available capacity',
+            scoreBreakdown: null,
+          },
+        ],
       }),
     });
   });
 
   let placementRequests = 0;
-  await page.route('**/api/placements/confirm', async route => {
+  await page.route('**/api/placements/confirm', async (route) => {
     expect(route.request().method()).toBe('POST');
-    expect(route.request().postDataJSON()).toEqual({batchId: 42, locationId: 12, locationVersion: 0});
+    expect(route.request().postDataJSON()).toEqual({
+      batchId: 42,
+      locationId: 12,
+      locationVersion: 0,
+    });
     placementRequests++;
-    await route.fulfill({status: 201, json: {movementId: 1, batchId: 42, locationId: 12,
-      locationCode: 'ST-12', status: 'placed', occupiedVolumeDm3: 10, occupiedWeightKg: 5,
-      placedAt: '2026-11-25T19:08:34Z'}});
+    await route.fulfill({
+      status: 201,
+      json: {
+        movementId: 1,
+        batchId: 42,
+        locationId: 12,
+        locationCode: 'ST-12',
+        status: 'placed',
+        occupiedVolumeDm3: 10,
+        occupiedWeightKg: 5,
+        placedAt: '2026-11-25T19:08:34Z',
+      },
+    });
   });
   await signIn(page, '/receive');
   await page.getByLabel('Product ID *').fill('1');
@@ -61,7 +89,7 @@ test('receives a batch and shows ranked location recommendations', async ({ page
   await expect(page.getByText('Best match')).toBeVisible();
   expect(batchCreated).toBe(true);
   expect(recommendationRequested).toBe(true);
-  await page.getByRole('button', {name: 'Confirm placement'}).click();
-  await expect(page.getByRole('button', {name: 'Placement confirmed'})).toBeDisabled();
+  await page.getByRole('button', { name: 'Confirm placement' }).click();
+  await expect(page.getByRole('button', { name: 'Placement confirmed' })).toBeDisabled();
   expect(placementRequests).toBe(1);
 });
