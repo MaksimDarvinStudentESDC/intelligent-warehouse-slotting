@@ -53,6 +53,16 @@ Remaining work includes complete warehouse/catalog management, reproducible simu
 
 The backend recommendation engine and placement workflow are implemented. The receiving frontend integrates all three strategies, explanations, capacity and confirmation. Local sequential performance testing passed at 1,000 locations after bulk compatibility optimization. Full experimental validation, concurrent PostgreSQL tests and remaining catalog/analytics workflows are pending.
 
+## Choose a launch mode
+
+| Mode | Frontend (host) | Backend (host) | PostgreSQL (host) |
+| --- | --- | --- | --- |
+| Full Docker Compose | 5173 | 8080 | 5433 |
+| Isolated local demo (Maven/Vite) | 5173 | 8081 | 5434 |
+| Normal local development | 5173 | 8080 | 5433 |
+
+Use one frontend at a time. Stop the Compose frontend before starting Vite. For normal local development, also stop the Compose backend before starting Maven on port 8080. The isolated demo backend uses port 8081 and a separate database volume.
+
 ## Run with Docker Compose
 
 Install Docker Engine with Docker Compose v2.24 or newer, or Docker Desktop using Linux containers. From the repository root, copy `.env.example` to `.env` and replace the three example database passwords with local values. Keep the application and migration usernames from the example. Set `JWT_SECRET` to a random Base64-encoded value with at least 32 decoded bytes.
@@ -111,6 +121,14 @@ Paste the generated value into `JWT_SECRET` in `.env`. Do not commit this file. 
 
 ### 2. Start the isolated demo database
 
+If the full Compose stack is already running, release the frontend port from the repository root:
+
+```powershell
+docker compose stop frontend
+```
+
+This does not delete database data or stop PostgreSQL.
+
 ```powershell
 docker compose -p warehouse-init-test -f docker-compose.init-test.yml up -d
 docker compose -p warehouse-init-test -f docker-compose.init-test.yml ps
@@ -150,31 +168,38 @@ The loader targets the isolated database by default and runs ABC/XYZ classificat
 Set-Location frontend
 npm ci
 $env:VITE_API_PROXY_TARGET = 'http://localhost:8081'
-npm run dev
+npm run dev -- --port 5173 --strictPort
 ```
 
 Open http://localhost:5173. The following accounts are for local testing.
 
 | Login | Role | Availability |
 | --- | --- | --- |
-| `test_operator2` | Operator | Verified in the existing local PostgreSQL volume. |
 | `demo_operator` | Operator | Created by the demo data loader. Use it to receive batches. |
 | `demo_manager` | Manager | Created by the demo data loader. Use it to view locations and movement history. |
 | `demo_planner` | Planner | Created by the demo data loader. Use it to run classification and view locations. |
 
-Import and strategy comparison pages remain placeholders. On a fresh seed, warehouse ID 1 has 42 locations; the free-space filter shows 41. Duplicate batch code `DEMO-SHELF-LONG` and an unknown product ID demonstrate readable error messages. Use a unique batch code for successful receiving.
+Demo accounts are available only in the database seeded by the loader. Existing development accounts are not required for a fresh installation.
+
+Import and strategy comparison pages remain placeholders. On a fresh seed, warehouse ID 1 has 42 locations; the free-space filter shows 41. Duplicate batch code `DEMO-SHELF-LONG` and an unknown product ID demonstrate readable error messages (`Batch code already exists` and `Product not found`). Use a unique batch code for successful receiving.
 
 ### Normal development environment
 
-Use `docker compose up -d postgres` for the main database (5433), load `.env` into the backend terminal as above without the test DB override, and use backend port 8080 (`$env:SERVER_PORT = '8080'`). Vite defaults to 8080; remove a previous override with `Remove-Item Env:VITE_API_PROXY_TARGET -ErrorAction SilentlyContinue`. Seed only a dedicated local demo database with `-Environment Development` (confirmation required). Never reset an existing database merely to load fixtures.
+Stop the Compose frontend and backend first (`docker compose stop frontend backend`). Use `docker compose up -d postgres` for the main database (5433), load `.env` into the backend terminal as above without the test DB override, and use backend port 8080 (`$env:SERVER_PORT = '8080'`). Vite defaults to 8080; remove a previous override with `Remove-Item Env:VITE_API_PROXY_TARGET -ErrorAction SilentlyContinue`. Seed only a dedicated local demo database with `-Environment Development` (confirmation required). Never reset an existing database merely to load fixtures.
 
 ### Troubleshooting and checks
+
+If port 5173 is occupied, run `docker ps` and stop the Compose frontend with `docker compose stop frontend` from the repository root, or stop the other Vite process. Vite uses strict port binding and will fail rather than silently choose another port. Open the URL printed by Vite.
+
+If a legacy account works but a demo account does not, verify the frontend proxy target and backend database URL against the launch-mode table above. The isolated demo uses backend 8081 and PostgreSQL 5434. Do not reset passwords or remove volumes merely to resolve an environment mismatch.
+
+After pulling changes, stop local processes using ports 5173 and 8080 before rebuilding the full Compose deployment with `docker compose up --build --wait --wait-timeout 180`. Rebuilding preserves the database volume; it does not automatically seed demo accounts.
 
 For Vite `ECONNREFUSED` / HTTP 500, check `Test-NetConnection localhost -Port 8081` (or 8080 for development). Start the matching backend, set the proxy target in the same terminal as Vite and restart Vite. `mvn clean verify` builds/tests but does not keep a server running.
 
 From `frontend/`: `npm run lint`, `npm run format:check`, `npm run build`, `npm run test`. To apply formatting use `npm run format`. From `backend/`: `mvn clean verify`.
 
-Recorded local regression on 2026-12-01: 38 frontend tests and 232 backend tests passed; both builds succeeded and JaCoCo gates passed. One ESLint warning, a pending Prettier file check and dependency warnings were accepted. Playwright was not rerun. These results precede the restored loader; repeat the loader smoke test before publishing.
+Recorded regression: 232 backend tests and JaCoCo gates passed on 2026-12-01. The latest local frontend regression passed 40 Vitest tests, the production build and Prettier format check. ESLint reported zero errors and one accepted warning; dependency build warnings remain. The updated unknown-product message was manually verified on desktop and mobile against the isolated demo backend. The restored demo loader was successfully rerun on the existing seeded test database. All four CI jobs passed for commit `2f47809`; CI for the subsequent frontend and documentation changes is pending.
 
 ## Getting Started and Documentation
 

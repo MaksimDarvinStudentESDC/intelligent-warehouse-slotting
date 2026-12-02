@@ -22,6 +22,12 @@ export function describeApiError(
 ): { title: string; message: string } {
   if (!(cause instanceof ApiError)) return { title: 'Check the request', message: fallback };
   const reason = apiErrorReason(cause.message);
+  if (cause.status === 404 && reason === 'Product not found')
+    return {
+      title: 'Product not found',
+      message:
+        'No product was found with the specified ID. Please check the product identifier and try again.',
+    };
   if (reason === 'Batch code already exists in warehouse')
     return {
       title: 'Batch code already exists',

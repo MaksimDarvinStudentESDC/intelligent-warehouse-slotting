@@ -14,6 +14,8 @@ describe('API error presentation', () => {
     [0, '', 'Connection unavailable'],
     [403, '', 'Access denied'],
     [404, '', 'Resource not found'],
+    [404, 'Product not found', 'Product not found'],
+    [404, 'Warehouse not found', 'Resource not found'],
     [500, 'internal stack trace', 'Server error'],
   ] as const)('maps %s %s', (status, reason, title) => {
     expect(describeApiError(new ApiError(status, reason), 'Try again').title).toBe(title);

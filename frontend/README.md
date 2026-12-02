@@ -6,10 +6,12 @@ Use Node.js 24 (tested with 24.13.0). From `frontend/`:
 
 ```bash
 npm ci
-npm run dev
+npm run dev -- --port 5173 --strictPort
 ```
 
 Vite runs at http://localhost:5173 and proxies `/api` to http://localhost:8080. Set `VITE_API_PROXY_TARGET` for a different backend. Sign in with an active account. For the isolated demo, follow the [root quick start](../README.md) and set `$env:VITE_API_PROXY_TARGET = "http://localhost:8081"` before `npm run dev` in the same PowerShell session. Restart Vite after changing the target. For ECONNREFUSED, verify the backend is listening on the selected port.
+
+Before starting Vite, stop any running Compose frontend from the repository root (`docker compose stop frontend`). Vite uses strict port binding to prevent accidentally opening an older Docker frontend on port 5173. For the isolated demo, the backend must use port 8081 and PostgreSQL port 5434. If demo login fails but an older account works, check the active backend and database before changing credentials. See the [root troubleshooting guide](../README.md#troubleshooting-and-checks).
 
 ## Implemented
 
@@ -21,6 +23,8 @@ Vite runs at http://localhost:5173 and proxies `/api` to http://localhost:8080. 
 - Recoverable placement conflicts allow operator-triggered refresh for the same batch and explicit reselection. Recommendation retrieval failures can be retried without registering again.
 - Location listing with a free-volume filter and filtered, paginated movement history; loading, empty and error states.
 
+- Readable API errors, including duplicate batch codes (409) and unknown products (404); other missing resources retain a generic message.
+
 ## Remaining limitations
 
 - Product selection uses a numeric ID until GET `/api/products` is implemented.
@@ -31,6 +35,6 @@ Vite runs at http://localhost:5173 and proxies `/api` to http://localhost:8080. 
 
 ## Existing checks
 
-Run `npm run lint`, `npm run format:check`, `npm run build`, and `npm run test`. Use `npm run format` to apply formatting. Optional browser checks: `npx playwright install chromium` then `npx playwright test` (mocked API scenarios). The latest local regression passed 38 Vitest tests and the production build; Playwright was not rerun. ESLint has one accepted warning and final Prettier verification remains pending.
+Run `npm run lint`, `npm run format:check`, `npm run build`, and `npm run test`. Use `npm run format` to apply formatting. Optional browser checks: `npx playwright install chromium` then `npx playwright test` (mocked API scenarios). The latest local regression passed 40 Vitest tests, the production build and Prettier format check. ESLint has zero errors and one accepted warning. The unknown-product error was manually verified on desktop and mobile. Playwright passed in CI for commit `2f47809`; CI for subsequent changes is pending.
 
 See [architecture](../docs/architecture/frontend-architecture.md) and [requirements traceability](../docs/requirements/recommendation-traceability.md).
