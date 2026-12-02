@@ -53,7 +53,44 @@ Remaining work includes complete warehouse/catalog management, reproducible simu
 
 The backend recommendation engine and placement workflow are implemented. The receiving frontend integrates all three strategies, explanations, capacity and confirmation. Local sequential performance testing passed at 1,000 locations after bulk compatibility optimization. Full experimental validation, concurrent PostgreSQL tests and remaining catalog/analytics workflows are pending.
 
-## Quick start (Windows PowerShell)
+## Run with Docker Compose
+
+Install Docker Engine with Docker Compose v2.24 or newer, or Docker Desktop using Linux containers. From the repository root, copy `.env.example` to `.env` and replace the three example database passwords with local values. Keep the application and migration usernames from the example. Set `JWT_SECRET` to a random Base64-encoded value with at least 32 decoded bytes.
+
+Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+$secret = [Convert]::ToBase64String($bytes)
+(Get-Content .env) -replace '^JWT_SECRET=.*$', "JWT_SECRET=$secret" |
+  Set-Content -Encoding ascii .env
+```
+
+On Linux or macOS, use `cp .env.example .env` and generate the secret with `openssl rand -base64 32`. If you already have a local `.env`, edit it in place. If you have an existing database volume, keep its database credentials. Stop local Spring Boot and Vite processes before starting Compose so ports 8080 and 5173 are available.
+
+```bash
+docker compose config --quiet
+docker compose up --build --wait --wait-timeout 180
+docker compose ps
+```
+
+Open [the web interface](http://127.0.0.1:5173) and [Swagger UI](http://127.0.0.1:8080/swagger-ui.html). To verify that Nginx reaches the API, run `curl -i http://127.0.0.1:5173/api/auth/me` (`curl.exe` in Windows PowerShell). An unauthenticated request should receive HTTP 401. For a dedicated local Compose demo database, run `powershell -NoProfile -File database/scripts/load-demo-data.ps1 -Environment Development` after the stack is healthy. This seeds demo accounts and warehouse data. See the [database guide](database/README.md). Run `docker compose down` to stop the stack and retain the database volume.
+
+### Containerization evidence
+
+| Criterion requirement | Where implemented | How to verify |
+| --- | --- | --- |
+| Dockerfile and .dockerignore for each service | [backend/](backend/), [frontend/](frontend/), [database/](database/) | Run `docker compose build`. |
+| Compose and environment template | [docker-compose.yml](docker-compose.yml), [.env.example](.env.example) | Configure `.env` and run `docker compose config --quiet`. |
+| Image purpose, base, size and optimizations | [Image descriptions](docs/deployment/containerization.md#images) | Inspect Dockerfiles and run the measurements below. |
+| Container roles, ports, volumes, environment, healthchecks and limits | [Container descriptions](docs/deployment/containerization.md#containers), [docker-compose.yml](docker-compose.yml) | Run `docker compose up --build --wait` and `docker compose ps`. |
+| Environment variables, architecture, minimum RAM/CPU | [Containerization guide](docs/deployment/containerization.md) | Compare the network, settings and resource limits to the Compose configuration. |
+| Build time, image size before/after, cold start | [Measurement procedure](docs/deployment/containerization.md#reproducing-the-metrics) | Run `powershell -NoProfile -File scripts/measure-containerization.ps1`. |
+
+## Local development with Maven and Vite (Windows PowerShell)
 
 Prerequisites: JDK 25, Maven, Node.js 24 (tested with 24.13.0), npm, Docker with Compose v2, and PowerShell 5.1 or later. Run commands from the repository root unless stated otherwise.
 
@@ -116,19 +153,20 @@ $env:VITE_API_PROXY_TARGET = 'http://localhost:8081'
 npm run dev
 ```
 
-Open http://localhost:5173. Demo accounts (local only; all use `DemoLocal2026!`):
+Open http://localhost:5173. The following accounts are for local testing.
 
-| Login | Role | Demo access |
+| Login | Role | Availability |
 | --- | --- | --- |
-| demo_operator | Operator | Receive batch, locations, movement history |
-| demo_manager | Manager | Locations, movement history; no receiving |
-| demo_planner | Planner | Classification API, locations, movement history |
+| `test_operator2` | Operator | Verified in the existing local PostgreSQL volume. |
+| `demo_operator` | Operator | Created by the demo data loader. Use it to receive batches. |
+| `demo_manager` | Manager | Created by the demo data loader. Use it to view locations and movement history. |
+| `demo_planner` | Planner | Created by the demo data loader. Use it to run classification and view locations. |
 
 Import and strategy comparison pages remain placeholders. On a fresh seed, warehouse ID 1 has 42 locations; the free-space filter shows 41. Duplicate batch code `DEMO-SHELF-LONG` and an unknown product ID demonstrate readable error messages. Use a unique batch code for successful receiving.
 
 ### Normal development environment
 
-Use `docker compose up -d` for the main database (5433), load `.env` into the backend terminal as above without the test DB override, and use backend port 8080 (`$env:SERVER_PORT = '8080'`). Vite defaults to 8080; remove a previous override with `Remove-Item Env:VITE_API_PROXY_TARGET -ErrorAction SilentlyContinue`. Seed only a dedicated local demo database with `-Environment Development` (confirmation required). Never reset an existing database merely to load fixtures.
+Use `docker compose up -d postgres` for the main database (5433), load `.env` into the backend terminal as above without the test DB override, and use backend port 8080 (`$env:SERVER_PORT = '8080'`). Vite defaults to 8080; remove a previous override with `Remove-Item Env:VITE_API_PROXY_TARGET -ErrorAction SilentlyContinue`. Seed only a dedicated local demo database with `-Environment Development` (confirmation required). Never reset an existing database merely to load fixtures.
 
 ### Troubleshooting and checks
 
