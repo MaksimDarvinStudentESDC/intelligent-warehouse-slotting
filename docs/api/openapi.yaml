@@ -8,8 +8,8 @@ info:
     uses the current active account and role in the database. Unspecified endpoints are denied. Use HTTPS outside
     local development.
 servers:
-- url: http://localhost:8080
-  description: Local development
+- url: /
+  description: Current application server
 tags:
 - name: Authentication
   description: Login and current authenticated user.
