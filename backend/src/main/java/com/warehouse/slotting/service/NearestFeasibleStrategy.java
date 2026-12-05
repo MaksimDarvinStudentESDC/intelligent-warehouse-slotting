@@ -22,8 +22,7 @@ public class NearestFeasibleStrategy implements RankingStrategy {
     @Override
     public List<RecommendationItemResponse> rank(Batch batch, List<Location> feasible, int topN, EvaluationContext context) {
         List<Location> sorted = feasible.stream()
-                .sorted(Comparator.comparing(Location::getDistanceToReceivingM)
-                        .thenComparing(Location::getId))
+                .sorted(order(Location::getDistanceToReceivingM, Location::getId))
                 .toList();
         return IntStream
                 .range(0, Math.min(topN, sorted.size()))
@@ -33,5 +32,8 @@ public class NearestFeasibleStrategy implements RankingStrategy {
                             location.getCode(), location.getDistanceToReceivingM(),
                             "Passes hard constraints; nearest feasible location by distance from receiving (m)", null, location.getVersion());
                 }).toList();
+    }
+public static <T> Comparator<T> order(java.util.function.Function<T,java.math.BigDecimal> distance, java.util.function.ToLongFunction<T> id) {
+        return Comparator.comparing(distance).thenComparingLong(id);
     }
 }

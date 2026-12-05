@@ -60,14 +60,7 @@ public class PickFrequencyStrategy implements RankingStrategy {
 
         List<Location> sorted = feasible.stream()
                 .sorted(
-                        Comparator.comparingInt(
-                                        (Location location) ->
-                                                priority(location, flow, targetTier)
-                                )
-                                .thenComparing(
-                                        location -> distance(location, flow)
-                                )
-                                .thenComparing(Location::getId)
+                        order(location -> priority(location, flow, targetTier), location -> distance(location, flow), Location::getId)
                 )
                 .toList();
 
@@ -152,5 +145,8 @@ public class PickFrequencyStrategy implements RankingStrategy {
                 + "; outside target zone (fallback)"
                 + "; ranked by distance to "
                 + destination + " (m)";
+    }
+public static <T> Comparator<T> order(java.util.function.ToIntFunction<T> priority, java.util.function.Function<T,java.math.BigDecimal> distance, java.util.function.ToLongFunction<T> id) {
+        return Comparator.comparingInt(priority).thenComparing(distance).thenComparingLong(id);
     }
 }

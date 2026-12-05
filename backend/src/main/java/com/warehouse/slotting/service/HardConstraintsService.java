@@ -59,26 +59,14 @@ public class HardConstraintsService {
             return result(batchId, location, reasons);
         }
         if (batch.getStatus() != BatchStatus.AWAITING_PUTAWAY) reasons.add("BATCH_NOT_AWAITING_PUTAWAY");
-        if (!Boolean.TRUE.equals(location.getIsActive())) reasons.add("LOCATION_INACTIVE");
-        if (location.getZoneType() != ZoneType.STORAGE) reasons.add("NOT_STORAGE_LOCATION");
-        if (location.getVolumeCapacityDm3().subtract(location.getOccupiedVolumeDm3())
-                .compareTo(batch.getVolumeDm3()) < 0) reasons.add("INSUFFICIENT_VOLUME");
-        if (location.getMaxWeightKg().subtract(location.getOccupiedWeightKg())
-                .compareTo(batch.getWeightKg()) < 0) reasons.add("INSUFFICIENT_WEIGHT_CAPACITY");
-
         Product product = batch.getProduct();
-        // One item must fit the opening of the location. Allow horizontal rotation.
-        boolean fits = fits(product.getLengthMm(), product.getWidthMm(), product.getHeightMm(), location);
-        if (!fits) reasons.add("DIMENSIONS_EXCEEDED");
-
-        if (hasConflict.test(location.getId())) reasons.add("INCOMPATIBLE_PRODUCTS");
+        reasons.addAll(HardConstraintEvaluator.evaluate(Boolean.TRUE.equals(location.getIsActive()),
+                location.getZoneType() == ZoneType.STORAGE,
+                location.getVolumeCapacityDm3().subtract(location.getOccupiedVolumeDm3()),
+                location.getMaxWeightKg().subtract(location.getOccupiedWeightKg()),
+                batch.getVolumeDm3(), batch.getWeightKg(), product.getLengthMm(), product.getWidthMm(), product.getHeightMm(),
+                location.getMaxLengthMm(), location.getMaxWidthMm(), location.getMaxHeightMm(), hasConflict.test(location.getId())));
         return result(batchId, location, reasons);
-    }
-
-    private static boolean fits(int length, int width, int height, Location location) {
-        return height <= location.getMaxHeightMm() &&
-                ((length <= location.getMaxLengthMm() && width <= location.getMaxWidthMm()) ||
-                 (width <= location.getMaxLengthMm() && length <= location.getMaxWidthMm()));
     }
 
     private static ConstraintCheckResponse result(Long batchId, Location location, List<String> reasons) {

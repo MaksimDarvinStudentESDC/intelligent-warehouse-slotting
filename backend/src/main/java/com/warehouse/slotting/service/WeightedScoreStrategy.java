@@ -66,9 +66,7 @@ public class WeightedScoreStrategy implements RankingStrategy {
                 batch.getVolumeDm3(),
                 l.getVolumeCapacityDm3().subtract(l.getOccupiedVolumeDm3()),
                 urgent ? PickFrequencyZoneResolver.resolveLocationTier(l, flow) : null)))
-                .sorted(Comparator.comparingDouble((Scored s) -> s.score().total()).reversed()
-                        .thenComparing(s -> distance(s.location(), flow))
-                        .thenComparing(s -> s.location().getId()))
+                .sorted(order((Scored s) -> s.score().total(), s -> distance(s.location(), flow), s -> s.location().getId()))
                 .toList();
         return IntStream
                 .range(0, Math.min(topN, sorted.size()))
@@ -83,5 +81,8 @@ public class WeightedScoreStrategy implements RankingStrategy {
                             item.location().getCode(), distance(item.location(), flow),
                             explanation, s, item.location().getVersion());
                 }).toList();
+    }
+public static <T> Comparator<T> order(java.util.function.ToDoubleFunction<T> score, java.util.function.Function<T,java.math.BigDecimal> distance, java.util.function.ToLongFunction<T> id) {
+        return Comparator.comparingDouble(score).reversed().thenComparing(distance).thenComparingLong(id);
     }
 }
