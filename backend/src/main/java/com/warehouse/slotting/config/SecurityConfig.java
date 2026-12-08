@@ -132,6 +132,9 @@ public class SecurityConfig {
                                 "/api/auth/me"
                         ).authenticated()
 
+                        .requestMatchers(HttpMethod.GET, "/api/products").hasAnyRole("PLANNER", "OPERATOR")
+                        .requestMatchers("/api/warehouses/*/structure", "/api/warehouses/*/structure/**").hasRole("MANAGER")
+
                         // Product catalog
                         .requestMatchers(
                                 HttpMethod.POST,
@@ -173,10 +176,16 @@ public class SecurityConfig {
                                 "/api/classifications/run"
                         ).hasRole("PLANNER")
 
+                        .requestMatchers(HttpMethod.GET, "/api/warehouses/*/violations").hasRole("MANAGER")
+
                         // Placement and movement history
                         .requestMatchers(HttpMethod.POST, "/api/placements/confirm").hasRole("OPERATOR")
                         .requestMatchers(HttpMethod.GET, "/api/warehouses/*/movements").hasAnyRole("OPERATOR", "PLANNER", "MANAGER")
 
+                        .requestMatchers(HttpMethod.POST, "/api/experiments").hasAnyRole("PLANNER", "MANAGER")
+                        .requestMatchers(HttpMethod.GET, "/api/experiments", "/api/experiments/**").hasAnyRole("PLANNER", "MANAGER", "BUSINESS_MANAGER")
+                        .requestMatchers(HttpMethod.POST, "/api/imports/products", "/api/imports/zones", "/api/imports/locations", "/api/imports/compat_groups", "/api/imports/compat_conflicts", "/api/imports/batches", "/api/imports/outbound_history").hasRole("PLANNER")
+                        .requestMatchers(HttpMethod.GET, "/api/imports/products/*", "/api/imports/zones/*", "/api/imports/locations/*", "/api/imports/compat_groups/*", "/api/imports/compat_conflicts/*", "/api/imports/batches/*", "/api/imports/outbound_history/*").hasRole("PLANNER")
                         // Deny all unspecified endpoints
                         .anyRequest().denyAll()
                 )

@@ -1,0 +1,43 @@
+.experiment-page {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.experiment-page .experiment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 1rem;
+}
+.experiment-page .experiment-scroll {
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+.experiment-page table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+}
+.experiment-page th,
+.experiment-page td {
+  padding: 0.65rem;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+.experiment-page td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.experiment-page progress {
+  width: 100%;
+  accent-color: var(--color-primary);
+}
+.experiment-page pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.experiment-page details {
+  margin: 0.75rem 0;
+}
+.experiment-page form > * + * {
+  margin-top: 1rem;
+}

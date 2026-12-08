@@ -1,4 +1,4 @@
--- Local demonstration only. Run after Flyway V1-V4 as database administrator.
+-- Local demonstration only. Run after Flyway V1-V6 as database administrator.
 BEGIN;
 SET LOCAL search_path TO public;
 

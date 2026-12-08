@@ -7,6 +7,9 @@ export default function ScoreBreakdown({ score }: { score: Score }) {
     ['Shelf-life accessibility', score.expiry, score.expiryContribution],
     ['Volume fit', score.utilization, score.utilizationContribution],
   ] as const;
+  const displayUnits = (value: number) => Math.round(Number(value.toFixed(3)) * 1000);
+  const roundedContributions = factors.reduce((sum, [, , part]) => sum + displayUnits(part), 0);
+  const roundingDifference = displayUnits(score.total) - roundedContributions;
   return (
     <details className="score-details">
       <summary>Score breakdown</summary>
@@ -23,6 +26,12 @@ export default function ScoreBreakdown({ score }: { score: Score }) {
           <small>Contribution: +{contribution.toFixed(3)}</small>
         </div>
       ))}
+      {roundingDifference !== 0 && (
+        <p className="score-note">
+          Display rounding: {roundingDifference > 0 ? '+' : '−'}
+          {(Math.abs(roundingDifference) / 1000).toFixed(3)}
+        </p>
+      )}
       <p className="score-note">Total: {score.total.toFixed(3)} (rounded for display)</p>
       {score.classificationMissing && (
         <p className="score-warning">

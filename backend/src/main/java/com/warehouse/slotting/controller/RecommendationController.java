@@ -13,7 +13,10 @@ public class RecommendationController {
     @GetMapping("/batches/{batchId}")
     public RecommendationResponse recommend(@PathVariable Long batchId,
             @RequestParam(required = false) Integer topN,
-            @RequestParam(defaultValue = "nearest_feasible") String strategy) {
-        return service.recommend(batchId, topN, strategy);
+            @RequestParam(defaultValue = "nearest_feasible") String strategy,
+            @RequestParam(required = false) Integer forecastDays) {
+        return forecastDays == null
+                ? service.recommend(batchId, topN, strategy)
+                : service.recommendWithForecast(batchId, topN, strategy, forecastDays);
     }
 }

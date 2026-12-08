@@ -5,6 +5,18 @@ import java.util.List;
 /** Pure calculations for ABC (pick frequency) and XYZ (daily unit demand). */
 public class ClassificationCalculator {
 
+    public static final double DEFAULT_A_SHARE = 0.80;
+    public static final double DEFAULT_B_SHARE = 0.15;
+    public static final double X_MAX = 0.50;
+    public static final double Y_MAX = 1.00;
+    public static final int MIN_XYZ_DEMAND_DAYS = 2;
+
+    public Double calculateClassificationCv(List<Integer> dailyDemand) {
+        Double cv = calculateCv(dailyDemand);
+        return cv != null && dailyDemand.stream().filter(quantity -> quantity > 0)
+                .limit(MIN_XYZ_DEMAND_DAYS).count() == MIN_XYZ_DEMAND_DAYS ? cv : null;
+    }
+
     public enum AbcClass { A, B, C }
     public enum XyzClass { X, Y, Z }
 

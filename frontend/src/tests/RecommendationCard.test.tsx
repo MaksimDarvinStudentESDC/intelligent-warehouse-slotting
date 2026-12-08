@@ -41,6 +41,29 @@ describe('RecommendationCard', () => {
     expect(screen.getByText('Contribution: +0.350')).toBeTruthy();
     expect(screen.getByText('Contribution: +0.075')).toBeTruthy();
   });
+  it('explains a difference between the rounded contributions and displayed total', () => {
+    const score = {
+      ...item.scoreBreakdown!,
+      distanceContribution: 0.1114,
+      classificationContribution: 0.1114,
+      expiryContribution: 0.1114,
+      utilizationContribution: 0.1114,
+      total: 0.4456,
+    };
+    render(
+      <RecommendationCard
+        item={{ ...item, scoreBreakdown: score }}
+        strategy="weighted_score"
+        selected
+        disabled={false}
+        onSelect={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByText('Score breakdown'));
+    expect(screen.getAllByText('Contribution: +0.111')).toHaveLength(4);
+    expect(screen.getByText('Display rounding: +0.002')).toBeTruthy();
+    expect(screen.getByText('Total: 0.446 (rounded for display)')).toBeTruthy();
+  });
   it.each(['nearest_feasible', 'pick_frequency'] as const)(
     'does not display scores for %s',
     (strategy) => {

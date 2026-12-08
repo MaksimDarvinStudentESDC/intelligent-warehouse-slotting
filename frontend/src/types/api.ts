@@ -65,6 +65,10 @@ export interface PlacementRequest {
   batchId: number;
   locationId: number;
   locationVersion: number;
+  strategy?: RecommendationStrategy;
+  recommendedLocationId?: number;
+  overrideReason?: string;
+  forecastDays?: number;
 }
 
 export interface PlacementResponse {
@@ -91,6 +95,8 @@ export interface StockMovementResponse {
   movementType: string;
   performedBy: number;
   performedAt: string;
+  isOverride?: boolean;
+  overrideReason?: string | null;
 }
 
 export interface MovementHistoryPageResponse {

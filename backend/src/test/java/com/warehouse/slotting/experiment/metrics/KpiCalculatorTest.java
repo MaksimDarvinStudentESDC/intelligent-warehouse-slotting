@@ -1,0 +1,20 @@
+package com.warehouse.slotting.experiment.metrics;
+import com.warehouse.slotting.experiment.generator.*;import com.warehouse.slotting.experiment.model.*;import com.warehouse.slotting.experiment.model.SimulationResult.*;import java.util.*;import java.time.*;import java.math.*;import org.junit.jupiter.api.Test;import static org.junit.jupiter.api.Assertions.*;
+class KpiCalculatorTest {@Test void manualDistanceAndRelocationCount(){var s=new SyntheticDataGenerator().generate(new ScenarioDefinition(ScenarioDefinition.Type.S1,ScenarioDefinition.Scale.MICRO,ScenarioDefinition.Purpose.TEST,42,LocalDate.of(2026,1,1)));var d=s.definition().startDate();var ops=List.of(new Operation(1,OperationType.PUTAWAY,1L,null,1L,d,BigDecimal.TEN,BigDecimal.valueOf(20),BigDecimal.ONE,BigDecimal.ONE,null,""),new Operation(2,OperationType.PUTAWAY,2L,null,2L,d,BigDecimal.valueOf(20),BigDecimal.valueOf(24),BigDecimal.ONE,BigDecimal.ONE,null,""),new Operation(3,OperationType.RELOCATION,1L,1L,2L,d,null,null,BigDecimal.ONE,BigDecimal.ONE,1,""));var r=new SimulationResult("test",Map.of(),ops,List.of(),List.of(),2,2,2,0);var m=new KpiCalculator().calculate(s,r,ExperimentConfig.defaults("test"));assertEquals(37.0,m.kpi1(),1e-9);assertEquals(1,m.kpi2());assertEquals(0,m.kpi4());assertNull(m.si1());assertEquals(100.0,m.si2(),1e-9);}
+
+ @Test void manualUtilizationViolationsAndServiceIndicators(){
+  var d=LocalDate.of(2026,1,1);var def=new ScenarioDefinition(ScenarioDefinition.Type.S1,ScenarioDefinition.Scale.MICRO,ScenarioDefinition.Purpose.TEST,42,d);
+  var p=new WarehouseSnapshot.Product(1,"P","P",100,100,100,BigDecimal.ONE,null,null,com.warehouse.slotting.entity.OutboundFlow.PICKING);
+  var fast=new WarehouseSnapshot.Location(1,"F",1,com.warehouse.slotting.entity.ZoneType.STORAGE,BigDecimal.valueOf(100),BigDecimal.valueOf(100),1000,1000,1000,BigDecimal.TEN,BigDecimal.TEN,BigDecimal.TEN,com.warehouse.slotting.entity.AccessTier.FAST,com.warehouse.slotting.entity.AccessTier.FAST,true);
+  var slow=new WarehouseSnapshot.Location(2,"S",2,com.warehouse.slotting.entity.ZoneType.STORAGE,BigDecimal.valueOf(100),BigDecimal.valueOf(100),1000,1000,1000,BigDecimal.TEN,BigDecimal.TEN,BigDecimal.TEN,com.warehouse.slotting.entity.AccessTier.REMAINING,com.warehouse.slotting.entity.AccessTier.REMAINING,true);
+  var a=new WarehouseSnapshot.Batch(1,"A",1,20,BigDecimal.valueOf(20),BigDecimal.valueOf(20),d,d.plusDays(15),1);
+  var b=new WarehouseSnapshot.Batch(2,"B",1,30,BigDecimal.valueOf(30),BigDecimal.valueOf(30),d,d.plusDays(20),2);
+  var c=new WarehouseSnapshot.Batch(3,"C",1,10,BigDecimal.TEN,BigDecimal.TEN,d,null,3);
+  var s=new WarehouseSnapshot(def,Map.of(1L,p),Map.of(1L,fast,2L,slow),List.of(),Map.of(),List.of(a,b,c),List.of(),List.of(),Set.of());
+  var ops=List.of(new Operation(1,OperationType.PUTAWAY,1,null,1L,d,BigDecimal.TEN,BigDecimal.TEN,a.volumeDm3(),a.weightKg(),null,""),new Operation(2,OperationType.PUTAWAY,2,null,2L,d,BigDecimal.TEN,BigDecimal.valueOf(30),b.volumeDm3(),b.weightKg(),null,""),new Operation(3,OperationType.REJECTION,3,null,null,d,null,null,c.volumeDm3(),c.weightKg(),null,"NO_FEASIBLE_LOCATION"));
+  var r=new SimulationResult("test",Map.of(1L,1L,2L,2L),ops,List.of(new Violation(1,1L,"TEST",List.of("TEST"))),List.of(new Checkpoint(1,3,d,BigDecimal.valueOf(50),0,0)),3,2,1,0);
+  var m=new KpiCalculator().calculate(s,r,ExperimentConfig.defaults("test"));assertEquals(30.0,m.kpi1(),1e-9);assertEquals(0,m.kpi2());assertEquals(25.0,m.kpi3(),1e-9);assertEquals(1,m.kpi4());assertEquals(50.0,m.si1(),1e-9);assertEquals(50.0,m.si2(),1e-9);assertEquals(2,m.accepted());assertEquals(1,m.rejected());assertEquals(0,BigDecimal.TEN.compareTo(m.rejectedVolume()));assertEquals(25.0,m.checkpointUtilization().get(1),1e-9);
+  var empty=new SimulationResult("test",Map.of(),List.of(),List.of(),List.of(),0,0,0,0);var e=new KpiCalculator().calculate(s,empty,ExperimentConfig.defaults("test"));assertNull(e.kpi1());assertNull(e.si1());assertNull(e.si2());assertEquals(0.0,e.kpi3(),1e-9);
+ }
+
+}

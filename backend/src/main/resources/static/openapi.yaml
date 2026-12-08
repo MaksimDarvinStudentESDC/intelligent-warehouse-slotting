@@ -27,6 +27,10 @@ tags:
   description: Confirm putaway.
 - name: Movements
   description: Warehouse movement history.
+- name: Experiments
+  description: Synthetic simulation and strategy comparison.
+- name: Imports
+  description: CSV uploads, import progress and row errors.
 paths:
   /api/auth/login:
     post:
@@ -88,6 +92,26 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/products:
+    get:
+      tags:
+      - Catalog
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ActiveProduct'
+        '401':
+          description: Authentication required
+        '403':
+          description: Access denied
+      summary: List active products in live warehouses
+      description: Requires PLANNER or OPERATOR.
+      security:
+      - bearerAuth: []
     post:
       tags:
       - Catalog
@@ -628,6 +652,11 @@ paths:
           - weighted_score
           default: nearest_feasible
         example: weighted_score
+      - name: forecastDays
+        in: query
+        required: false
+        description: Optional live Weighted Score forecast horizon after the latest classification window.
+        schema: {type: integer, minimum: 1, maximum: 90}
       description: >-
         Evaluates hard constraints before ranking locations. The default nearest_feasible strategy ranks feasible
         locations by distance from receiving, then location ID. The pick_frequency strategy prioritizes storage
@@ -636,7 +665,9 @@ paths:
         Target-tier locations are ranked first, followed by other feasible locations; within each group, ranking
         uses destination distance and then location ID. If ABC classification is missing, ranking uses destination
         distance and location ID without a tier preference. The weighted_score strategy loads weights from the default PostgreSQL configuration (initially distance 35%, ABC/XYZ
-        classification 25%, expiry accessibility 25%, and volume fit 15%). Expiry accessibility combines destination distance
+        classification 25%, expiry accessibility 25%, and volume fit 15%). Within a requested demand forecast horizon,
+        rising projected demand can shift up to 25% of the ABC/XYZ factor toward normalized proximity.
+        Expiry accessibility combines destination distance
         and access tier according to remaining shelf life. All strategies reject batches expired before the evaluation date. For weighted_score, scoreBreakdown
         explains normalized components and weighted contributions. If no locations are feasible, returns 200 with
         an empty recommendations list. feasibleCount counts the shared hard-constraint-feasible candidate set before topN. Invalid scoring data
@@ -650,7 +681,10 @@ paths:
       - Placement
       summary: Confirm placement
       operationId: confirmPlacement
-      description: Operator only. Uses the authenticated account ID, locks batch and location, checks the recommendation version and revalidates hard constraints before recording putaway.
+      description: >-
+        Operator only. Locks the batch and location, checks the location version and revalidates hard constraints.
+        Rechecks the first-ranked location for the specified strategy. A different target requires a non-blank
+        override reason, which is recorded in movement history.
       requestBody:
         required: true
         content:
@@ -749,8 +783,758 @@ paths:
         '404': *id002
         '401': *id003
         '403': *id004
+  /api/experiments:
+    get:
+      tags:
+      - Experiments
+      summary: List experiments
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '401':
+          description: Authentication required
+        '403':
+          description: Access denied
+    post:
+      tags:
+      - Experiments
+      summary: Create and queue an experiment
+      description: Requires PLANNER or MANAGER. Use TUNING for smoke testing.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - scale
+              - purpose
+              - startDate
+              - implementationVersion
+              properties:
+                name:
+                  type: string
+                scale:
+                  type: string
+                  enum:
+                  - MICRO
+                  - SMALL
+                  - MEDIUM
+                  - LARGE
+                purpose:
+                  type: string
+                  enum:
+                  - TUNING
+                  - VALIDATION
+                startDate:
+                  type: string
+                  format: date
+                implementationVersion:
+                  type: string
+            example:
+              name: E6 Persistence Smoke Test
+              scale: MICRO
+              purpose: TUNING
+              startDate: '2026-01-01'
+              implementationVersion: local-test
+      responses:
+        '202':
+          description: Experiment accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                    format: int64
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+        '403':
+          description: Access denied
+  /api/experiments/{id}:
+    get:
+      tags:
+      - Experiments
+      summary: Get experiment and run statuses
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          description: Authentication required
+        '403':
+          description: Access denied
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+  /api/experiments/{id}/results:
+    get:
+      tags:
+      - Experiments
+      summary: Get strategy metrics
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '401':
+          description: Authentication required
+        '403':
+          description: Access denied
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+  /api/experiments/{id}/comparison:
+    get:
+      tags:
+      - Experiments
+      summary: Compare validation results
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          description: Authentication required
+        '403':
+          description: Access denied
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+  /api/warehouses/{warehouseId}/structure:
+    get:
+      tags:
+      - Warehouse
+      parameters:
+      - name: warehouseId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Structure'
+        '401':
+          description: Authentication required
+        '403':
+          description: Access denied
+        '404':
+          description: Warehouse or requested record not found
+      summary: List storage zones and locations
+      description: Requires MANAGER.
+      security:
+      - bearerAuth: []
+  /api/warehouses/{warehouseId}/structure/zones:
+    post:
+      tags:
+      - Warehouse
+      parameters:
+      - name: warehouseId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ZoneInput'
+        required: true
+      responses:
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ZoneView'
+        '401':
+          description: Authentication required
+        '403':
+          description: Access denied
+        '404':
+          description: Warehouse or requested record not found
+        '409':
+          description: Duplicate code or conflicting location state
+      summary: Create storage zone
+      description: Requires MANAGER.
+      security:
+      - bearerAuth: []
+  /api/warehouses/{warehouseId}/structure/zones/{id}:
+    put:
+      tags:
+      - Warehouse
+      parameters:
+      - name: warehouseId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ZoneInput'
+        required: true
+      responses:
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ZoneView'
+        '401':
+          description: Authentication required
+        '403':
+          description: Access denied
+        '404':
+          description: Warehouse or requested record not found
+        '409':
+          description: Duplicate code or conflicting location state
+      summary: Update storage zone
+      description: Requires MANAGER.
+      security:
+      - bearerAuth: []
+  /api/warehouses/{warehouseId}/structure/locations:
+    post:
+      tags:
+      - Warehouse
+      parameters:
+      - name: warehouseId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocationInput'
+        required: true
+      responses:
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationView'
+        '401':
+          description: Authentication required
+        '403':
+          description: Access denied
+        '404':
+          description: Warehouse or requested record not found
+        '409':
+          description: Duplicate code or conflicting location state
+      summary: Create storage location
+      description: Requires MANAGER.
+      security:
+      - bearerAuth: []
+  /api/warehouses/{warehouseId}/structure/locations/{id}:
+    put:
+      tags:
+      - Warehouse
+      parameters:
+      - name: warehouseId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocationInput'
+        required: true
+      responses:
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationView'
+        '401':
+          description: Authentication required
+        '403':
+          description: Access denied
+        '404':
+          description: Warehouse or requested record not found
+        '409':
+          description: Duplicate code or conflicting location state
+      summary: Update storage location
+      description: Requires MANAGER. Submit the current location version. An edit cannot decrease capacity or weight below current
+        occupancy.
+      security:
+      - bearerAuth: []
+  /api/imports/{type}:
+    post:
+      tags:
+      - Imports
+      parameters:
+      - name: type
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - products
+          - zones
+          - locations
+          - compat_groups
+          - compat_conflicts
+          - batches
+          - outbound_history
+      - name: warehouseId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+        required: true
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Accepted'
+        '401':
+          description: Authentication required
+        '403':
+          description: Access denied
+        '400':
+          description: Invalid upload parameters
+      summary: Submit a CSV import
+      description: Requires PLANNER.
+      security:
+      - bearerAuth: []
+  /api/imports/{type}/{id}:
+    get:
+      tags:
+      - Imports
+      parameters:
+      - name: type
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - products
+          - zones
+          - locations
+          - compat_groups
+          - compat_conflicts
+          - batches
+          - outbound_history
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          description: Authentication required
+        '403':
+          description: Access denied
+        '404':
+          description: Import job not found
+      summary: Read import progress and row errors
+      description: Requires PLANNER.
+      security:
+      - bearerAuth: []
+  /api/warehouses/{warehouseId}/violations:
+    get:
+      tags: [Constraints]
+      summary: List recorded hard-constraint rejections
+      description: Manager only. One row per reason recorded during rejected placement confirmation.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: warehouseId
+        in: path
+        required: true
+        schema: {type: integer, format: int64, minimum: 1}
+      - name: from
+        in: query
+        description: Inclusive timestamp.
+        schema: {type: string, format: date-time}
+      - name: until
+        in: query
+        description: Exclusive timestamp.
+        schema: {type: string, format: date-time}
+      - name: category
+        in: query
+        schema:
+          type: string
+          enum: [CAPACITY, DIMENSIONS, COMPATIBILITY, LOCATION, SHELF_LIFE, OTHER]
+      - name: page
+        in: query
+        schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: Up to 25 entries, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [content, hasNext]
+                properties:
+                  hasNext: {type: boolean}
+                  content:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, batchId, batchCode, locationId, locationCode, category, reason, occurredAt]
+                      properties:
+                        id: {type: integer, format: int64}
+                        batchId: {type: integer, format: int64}
+                        batchCode: {type: string}
+                        locationId: {type: integer, format: int64}
+                        locationCode: {type: string}
+                        category:
+                          type: string
+                          enum: [CAPACITY, DIMENSIONS, COMPATIBILITY, LOCATION, SHELF_LIFE, OTHER]
+                        reason: {type: string}
+                        occurredAt: {type: string, format: date-time}
+        '400':
+          description: Invalid filters.
+        '401':
+          description: Authentication required.
+        '403':
+          description: Access denied.
 components:
   schemas:
+    Structure:
+      type: object
+      properties:
+        zones:
+          type: array
+          items:
+            $ref: '#/components/schemas/ZoneView'
+        locations:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocationView'
+    LocationInput:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 32
+          minLength: 1
+        zoneId:
+          type: integer
+          format: int64
+          minimum: 1
+        capacityDm3:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+        maxWeightKg:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+        maxLengthMm:
+          type: integer
+          format: int32
+          minimum: 1
+        maxWidthMm:
+          type: integer
+          format: int32
+          minimum: 1
+        maxHeightMm:
+          type: integer
+          format: int32
+          minimum: 1
+        distanceToReceivingM:
+          type: number
+          minimum: 0
+        distanceToPickingM:
+          type: number
+          minimum: 0
+        distanceToShippingM:
+          type: number
+          minimum: 0
+        active:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - active
+      - capacityDm3
+      - code
+      - distanceToPickingM
+      - distanceToReceivingM
+      - distanceToShippingM
+      - maxHeightMm
+      - maxLengthMm
+      - maxWeightKg
+      - maxWidthMm
+      - zoneId
+    ZoneInput:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 32
+          minLength: 1
+        name:
+          type: string
+          maxLength: 128
+          minLength: 1
+        tierToPicking:
+          type: string
+          enum:
+          - FAST
+          - MIDDLE
+          - REMAINING
+        tierToShipping:
+          type: string
+          enum:
+          - FAST
+          - MIDDLE
+          - REMAINING
+      required:
+      - code
+      - name
+      - tierToPicking
+      - tierToShipping
+    LocationView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        version:
+          type: integer
+          format: int64
+        code:
+          type: string
+        zoneId:
+          type: integer
+          format: int64
+        capacityDm3:
+          type: number
+        maxWeightKg:
+          type: number
+        maxLengthMm:
+          type: integer
+          format: int32
+        maxWidthMm:
+          type: integer
+          format: int32
+        maxHeightMm:
+          type: integer
+          format: int32
+        distanceToReceivingM:
+          type: number
+        distanceToPickingM:
+          type: number
+        distanceToShippingM:
+          type: number
+        active:
+          type: boolean
+    ZoneView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        name:
+          type: string
+        tierToPicking:
+          type: string
+          enum:
+          - FAST
+          - MIDDLE
+          - REMAINING
+        tierToShipping:
+          type: string
+          enum:
+          - FAST
+          - MIDDLE
+          - REMAINING
+    Job:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        fileName:
+          type: string
+        status:
+          type: string
+          enum:
+          - pending
+          - running
+          - completed
+          - failed
+        total:
+          type: integer
+          format: int32
+        imported:
+          type: integer
+          format: int32
+        skipped:
+          type: integer
+          format: int32
+        failed:
+          type: integer
+          format: int32
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/RowError'
+        failureReason:
+          type: string
+          nullable: true
+    RowError:
+      type: object
+      properties:
+        line:
+          type: integer
+          format: int64
+        reason:
+          type: string
+    Accepted:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+    ActiveProduct:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        sku:
+          type: string
+        name:
+          type: string
     CreateProductRequest:
       type: object
       properties:
@@ -937,6 +1721,19 @@ components:
           type: string
           format: date
           example: '2026-10-31'
+        abcAShare:
+          type: number
+          default: 0.8
+          description: A share as a fraction with up to 3 decimal places. Supply both shares or omit both.
+        abcBShare:
+          type: number
+          default: 0.15
+          description: B share as a fraction. Both shares must be positive and sum to less than 1.
+        forecastDays:
+          type: integer
+          minimum: 1
+          maximum: 90
+          description: Optional daily forecast horizon after windowEnd.
     ProductClassification:
       type: object
       properties:
@@ -979,6 +1776,17 @@ components:
           type: string
           nullable: true
           example: null
+        xyzNote:
+          type: string
+          nullable: true
+          description: Insufficient data when the product has demand on fewer than two dates.
+        forecast:
+          type: object
+          nullable: true
+          description: Null when forecasting was omitted or recent demand was insufficient.
+          properties:
+            dailyUnits: {type: number, minimum: 0}
+            proximityShare: {type: number, minimum: 0, maximum: 0.25}
     ClassificationResult:
       type: object
       properties:
@@ -998,6 +1806,15 @@ components:
           type: string
           format: date
           example: '2026-10-31'
+        abcAShare:
+          type: number
+        abcBShare:
+          type: number
+        forecastDays:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 90
         products:
           type: array
           items:
@@ -1251,6 +2068,24 @@ components:
           type: integer
           format: int64
           minimum: 0
+        strategy:
+          type: string
+          enum: [nearest_feasible, pick_frequency, weighted_score]
+          default: nearest_feasible
+        recommendedLocationId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: The first-ranked location shown to the operator. A changed first rank returns HTTP 409.
+        overrideReason:
+          type: string
+          maxLength: 500
+          description: Required when the target differs from the first-ranked location.
+        forecastDays:
+          type: integer
+          minimum: 1
+          maximum: 90
+          description: The same optional forecast horizon used to request the recommendation.
       required:
       - batchId
       - locationId
@@ -1336,6 +2171,11 @@ components:
         performedAt:
           type: string
           format: date-time
+        isOverride:
+          type: boolean
+        overrideReason:
+          type: string
+          nullable: true
       required:
       - id
       - warehouseId

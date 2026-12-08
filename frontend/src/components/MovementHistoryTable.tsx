@@ -23,6 +23,7 @@ export default function MovementHistoryTable({
               'Type',
               'From',
               'To',
+              'Override reason',
               'Performed by',
               'Performed at',
             ].map((label) => (
@@ -43,6 +44,9 @@ export default function MovementHistoryTable({
               <td>{m.fromLocationCode ?? '—'}</td>
               <td>
                 <strong>{m.toLocationCode}</strong>
+              </td>
+              <td style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
+                {m.overrideReason ?? '—'}
               </td>
               <td>{m.performedBy}</td>
               <td>

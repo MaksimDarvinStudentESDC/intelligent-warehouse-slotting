@@ -17,7 +17,7 @@ function Invoke-DbQuery([string]$Sql) {
     return ($result -join "`n").Trim()
 }
 $version = Invoke-DbQuery "SELECT version FROM public.flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1"
-if ($version -ne '4') { throw 'Expected Flyway V4. Start the matching backend first.' }
+if ($version -notin @('6', '7')) { throw 'Expected Flyway V6 or V7. Start the matching backend first.' }
 Write-Host "Target: $container / $api. Stop other writers before seeding."
 # SQL file is ASCII, so Windows PowerShell 5.1 pipeline encoding is safe.
 Get-Content -Raw -LiteralPath $seed | & docker exec -i $container sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'

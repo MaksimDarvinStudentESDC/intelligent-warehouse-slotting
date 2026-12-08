@@ -16,7 +16,9 @@ public record StockMovementResponse(
         String toLocationCode,
         String movementType,
         Long performedBy,
-        OffsetDateTime performedAt
+        OffsetDateTime performedAt,
+        boolean isOverride,
+        String overrideReason
 ) {
     public static StockMovementResponse from(StockMovement movement) {
         var batch = movement.getBatch();
@@ -29,6 +31,7 @@ public record StockMovementResponse(
                 source == null ? null : source.getCode(),
                 target.getId(), target.getCode(),
                 movement.getMovementType().name().toLowerCase(Locale.ROOT),
-                movement.getPerformedBy(), movement.getPerformedAt());
+                movement.getPerformedBy(), movement.getPerformedAt(),
+                movement.isOverride(), movement.getOverrideReason());
     }
 }

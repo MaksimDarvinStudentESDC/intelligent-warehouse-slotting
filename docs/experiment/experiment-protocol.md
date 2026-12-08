@@ -108,7 +108,7 @@ Use `java.util.Random` with explicit seed, stable iteration order and determinis
 
 ## 5. Tuning and validation
 
-Tuning seeds 1–5; validation seeds 101–110. Both sets include S1–S3 with identical generator settings. Scenario identifiers: `TUNING-S1-001`, `VALIDATION-S1-101`, etc.
+Tuning seeds: S1 1–5, S2 6–10, S3 11–15; validation seeds: S1 101–110, S2 111–120, S3 121–130. Both sets include S1–S3 with identical generator settings. Scenario identifiers: `TUNING-S1-001`, `VALIDATION-S1-101`, etc.
 
 | Candidate | Distance | ABC/XYZ | Shelf life | Volume fit |
 |---|---:|---:|---:|---:|
@@ -254,3 +254,9 @@ Before first tuning comparison, resolve metric counting/denominator conventions,
 13. Final Verification & Documentation.
 
 This document records design decisions, not implemented functionality or measured experimental results. No code, migrations or live data are modified by this specification. Freeze a separate final protocol revision after tuning and before validation.
+
+### Calibration revision 1.1 (before tuning)
+Generator 1.1 uses volume-dependent unit weight (nominal density 0.08–0.30 kg/dm³, rounded and bounded to 0.1–20 kg), retries initial product selection, and scales relative arrival size categories (55/200/550 with jitter) to the scenario total volume. Absolute batch-size bands above are superseded by relative categories because fixed counts and capacity targets can conflict, particularly at LARGE scale. Integer quantities and physical limits may cause deviations. Actual initial utilization, incoming volume ratio and short-life arrival ratio are saved in existing generator_params JSON. Empty-location feasibility does not guarantee placement in occupied state. Earlier 1.0 smoke results are not comparable with 1.1. This revision is provisional until calibration and acceptance tests finish.
+
+### Amendment 1.2 (before tuning)
+Daily demand totals are split into positive pick events (approximately one event per ten units, at least one for positive demand). ABC counts events; XYZ sums units per day, including implicit zero days. Dataset hashes change. Independent state and operation-accounting audits run at initialization and each checkpoint; violations invalidate the run. Comparison requires exactly 90 validation observations, a common start date and scale, and known strategies. Earlier 1.0/1.1 experiments are smoke tests only.

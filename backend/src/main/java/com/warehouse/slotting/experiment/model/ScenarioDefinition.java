@@ -5,7 +5,7 @@ public record ScenarioDefinition(Type type, Scale scale, Purpose purpose, long s
     public static final int DEMAND_HISTORY_DAYS = 90, SIMULATION_DAYS = 7;
     public ScenarioDefinition {
         Objects.requireNonNull(type); Objects.requireNonNull(scale); Objects.requireNonNull(purpose); Objects.requireNonNull(startDate);
-        if (purpose == Purpose.TUNING && (seed < 1 || seed > 5) || purpose == Purpose.VALIDATION && (seed < 101 || seed > 110)) throw new IllegalArgumentException("Invalid seed for purpose");
+        if (purpose == Purpose.TUNING && (seed < 1 + type.ordinal()*5 || seed > 5 + type.ordinal()*5) || purpose == Purpose.VALIDATION && (seed < 101 + type.ordinal()*10 || seed > 110 + type.ordinal()*10)) throw new IllegalArgumentException("Invalid seed for purpose");
     }
     public String code() { return "%s-%s-%s-%03d".formatted(purpose,type,scale,seed); }
     public LocalDate endDate() { return startDate.plusDays(6); }

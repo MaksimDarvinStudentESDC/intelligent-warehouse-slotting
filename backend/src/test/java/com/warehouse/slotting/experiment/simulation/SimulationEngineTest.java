@@ -12,8 +12,8 @@ class SimulationEngineTest {
         assertEquals(3,first.size());
         for(int i=0;i<3;i++){
             var a=first.get(i);var b=second.get(i);
-            assertEquals(200,a.operations().size());assertEquals(200,a.recommendationRequests());
-            assertEquals(a.operations(),b.operations());assertEquals(a.finalPlacements(),b.finalPlacements());
+            assertEquals(200,a.operations().stream().filter(o->o.type()!=SimulationResult.OperationType.RELOCATION).count());assertEquals(2,a.checkpoints().size());assertEquals(a.checkpoints(),b.checkpoints());assertEquals(200,a.recommendationRequests());
+            var calculator=new com.warehouse.slotting.experiment.metrics.KpiCalculator();var ma=calculator.calculate(snapshot,a,config);var mb=calculator.calculate(snapshot,b,config);assertEquals(ma.kpi1(),mb.kpi1());assertEquals(ma.kpi2(),mb.kpi2());assertEquals(ma.kpi3(),mb.kpi3());assertEquals(a.operations(),b.operations());assertEquals(a.finalPlacements(),b.finalPlacements());
             assertTrue(a.isValid());assertEquals(a.rankedResponses(),a.explainedResponses());
             assertTrue(a.rankedResponses()>0);
         }

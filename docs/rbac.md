@@ -10,8 +10,8 @@ This document records the implemented access policy for API v0.1.0, supporting B
 |---|---|---|
 | `operator` | `ROLE_OPERATOR` | Incoming batch registration, recommendations, confirmation and movement history |
 | `planner` | `ROLE_PLANNER` | Product catalog creation, classification and planning |
-| `manager` | `ROLE_MANAGER` | Warehouse monitoring |
-| `business_manager` | `ROLE_BUSINESS_MANAGER` | Business-level evaluation (planned) |
+| `manager` | `ROLE_MANAGER` | Warehouse monitoring, storage configuration and experiments |
+| `business_manager` | `ROLE_BUSINESS_MANAGER` | Reads comparative experiments |
 | `admin` | `ROLE_ADMIN` | Account administration (planned) |
 
 Each account has one role. No role hierarchy or automatic administrator override is configured. The picker is a warehouse stakeholder, not a separate implemented account role.
@@ -24,6 +24,7 @@ Allow means the security layer permits the request; business validation may stil
 |---|---|---|---|---|---|
 | `POST /api/auth/login` | Public | Public | Public | Public | Public |
 | `GET /api/auth/me` | Allow | Allow | Allow | Allow | Allow |
+| `GET /api/products` | Allow | Allow | Deny | Deny | Deny |
 | `POST /api/products` | Deny | Allow | Deny | Deny | Deny |
 | `POST /api/batches` | Allow | Deny | Deny | Deny | Deny |
 | `GET /api/warehouses/{warehouseId}/batches` | Allow | Allow | Allow | Deny | Deny |
@@ -33,6 +34,13 @@ Allow means the security layer permits the request; business validation may stil
 | `POST /api/classifications/run` | Deny | Allow | Deny | Deny | Deny |
 | `POST /api/placements/confirm` | Allow | Deny | Deny | Deny | Deny |
 | `GET /api/warehouses/{warehouseId}/movements` | Allow | Allow | Allow | Deny | Deny |
+| `GET /api/warehouses/{warehouseId}/structure` | Deny | Deny | Allow | Deny | Deny |
+| `POST /api/warehouses/{warehouseId}/structure/{zones or locations}` | Deny | Deny | Allow | Deny | Deny |
+| `PUT /api/warehouses/{warehouseId}/structure/{zones or locations}/{id}` | Deny | Deny | Allow | Deny | Deny |
+| `POST /api/imports/{type}` · `GET /api/imports/{type}/{id}` | Deny | Allow | Deny | Deny | Deny |
+| `POST /api/experiments` | Deny | Allow | Allow | Deny | Deny |
+| `GET /api/experiments` and its detail, results and comparison routes | Deny | Allow | Allow | Allow | Deny |
+| `GET /api/warehouses/{warehouseId}/violations` | Deny | Deny | Allow | Deny | Deny |
 | Unspecified API endpoints | Deny | Deny | Deny | Deny | Deny |
 
 Swagger UI (`/swagger-ui.html`, `/swagger-ui/**`), `/v3/api-docs/**` and `/openapi.yaml` are public. Internal ERROR dispatches are permitted. Authentication uses the current active database account and role on each Bearer-authenticated request, regardless of the role embedded in the token.
@@ -43,23 +51,21 @@ Swagger UI (`/swagger-ui.html`, `/swagger-ui/**`), `/v3/api-docs/**` and `/opena
 |---|---|---|---|---|---|---|
 | `/` Home | Allow | Allow | Allow | Allow | Allow | Implemented |
 | `/receive` Receive batch | Allow | Deny | Deny | Deny | Deny | Registration, recommendations and confirmation |
-| `/locations` Locations | Allow | Allow | Allow | Deny | Deny | Read-only |
+| `/locations` Locations | Allow | Allow | Allow | Deny | Deny | Occupancy for all three roles. Storage edits for Manager |
+| `/violations` Constraint violations | Deny | Deny | Allow | Deny | Deny | Report filters and history |
 | `/movements` Movement history | Allow | Allow | Allow | Deny | Deny | Implemented |
-| `/import` Data import | Deny | Allow | Deny | Deny | Deny | Placeholder |
-| `/compare` Compare strategies | Deny | Allow | Allow | Allow | Deny | Placeholder |
+| `/import` Data import | Deny | Allow | Deny | Deny | Deny | CSV upload and progress |
+| `/classification` ABC/XYZ | Deny | Allow | Deny | Deny | Deny | Classification and results |
+| `/compare` Compare strategies | Deny | Allow | Allow | Allow | Deny | Experiment creation for Planner and Manager. Results for all three allowed roles |
 
-Unauthenticated users must sign in. The UI filters navigation and guards direct route access; forbidden routes display Access denied. The frontend does not grant access to backend operations. Placeholder access does not imply an implemented API. Business Manager and Admin currently have no authorized business API endpoints beyond their authenticated profile.
+Unauthenticated users must sign in. The UI filters navigation and guards direct route access; forbidden routes display Access denied. Backend authorization applies independently to each request.
 
-## Future permissions (not implemented)
+The import type is one of `products`, `zones`, `locations`, `compat_groups`, `compat_conflicts`, `batches`, or `outbound_history`. Job status is scoped to the user who created the job.
 
-The following are proposed allocations for future BA functionality, not current access grants. Confirm the policy when implementing each feature.
+## Future permissions
 
-| Capability | Proposed roles |
+| Capability | Proposed role |
 |---|---|
-| Manage warehouse zones, locations and capacity | Manager |
-| Maintain catalog and import data | Planner |
-| Run comparative experiments | Planner |
-| View experiment results and analytics | Planner, Manager, Business Manager |
 | Configure optimization rules | Manager |
 | Manage user accounts (US8.3, Could) | Admin |
 

@@ -1,3 +1,5 @@
+import WarehouseStructurePanel from '../components/WarehouseStructurePanel';
+import Select from '../components/ui/Select';
 import Input from '../components/ui/Input';
 import Card from '../components/ui/Card';
 import Alert from '../components/ui/Alert';
@@ -6,8 +8,12 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getLocations } from '../services/locationService';
 
-export default function LocationsPage() {
+const volume = new Intl.NumberFormat('en', { maximumFractionDigits: 3 });
+const utilization = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
+
+export default function LocationsPage({ canManage = false }: { canManage?: boolean }) {
   const [id, setId] = useState('1');
+  const [zone, setZone] = useState('');
   const [onlyFreeSpace, setOnlyFreeSpace] = useState(false);
 
   const q = useQuery({
@@ -17,9 +23,24 @@ export default function LocationsPage() {
   });
 
   const locations = q.data ?? [];
-  const visibleLocations = onlyFreeSpace
-    ? locations.filter((l) => l.capacityDm3 - l.occupiedDm3 > 0)
-    : locations;
+  const byZone = new Map<number, { occupied: number; capacity: number }>();
+  let totalOccupied = 0;
+  let totalCapacity = 0;
+  for (const location of locations) {
+    const totals = byZone.get(location.zoneId) ?? { occupied: 0, capacity: 0 };
+    totals.occupied += location.occupiedDm3;
+    totals.capacity += location.capacityDm3;
+    byZone.set(location.zoneId, totals);
+    totalOccupied += location.occupiedDm3;
+    totalCapacity += location.capacityDm3;
+  }
+  const zoneIds = [...byZone.keys()].sort((a, b) => a - b);
+  const selectedZone = zoneIds.some((zoneId) => String(zoneId) === zone) ? zone : '';
+  const visibleLocations = locations.filter(
+    (location) =>
+      (!selectedZone || String(location.zoneId) === selectedZone) &&
+      (!onlyFreeSpace || location.capacityDm3 > location.occupiedDm3),
+  );
 
   return (
     <>
@@ -36,8 +57,57 @@ export default function LocationsPage() {
           type="number"
           min="1"
           value={id}
-          onChange={(e) => setId(e.target.value)}
+          onChange={(e) => {
+            setId(e.target.value);
+            setZone('');
+          }}
         />
+
+        {q.isSuccess && locations.length > 0 && (
+          <>
+            <h2>Warehouse utilization</h2>
+            <div
+              className="tablewrap"
+              tabIndex={0}
+              role="region"
+              aria-label="Warehouse utilization"
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Scope</th>
+                    <th scope="col">Occupied (dm³)</th>
+                    <th scope="col">Capacity (dm³)</th>
+                    <th scope="col">Utilization</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    { label: 'Warehouse total', occupied: totalOccupied, capacity: totalCapacity },
+                    ...zoneIds.map((id) => ({ label: `Zone ${id}`, ...byZone.get(id)! })),
+                  ].map(({ label, occupied, capacity }) => (
+                    <tr key={label}>
+                      <th scope="row">{label}</th>
+                      <td>{volume.format(occupied)}</td>
+                      <td>{volume.format(capacity)}</td>
+                      <td>{capacity > 0 ? utilization.format(occupied / capacity) : 'N/A'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Select
+              id="location-zone"
+              label="Storage zone"
+              value={selectedZone}
+              onChange={(e) => setZone(e.target.value)}
+              options={[
+                { value: '', label: 'All zones' },
+                ...zoneIds.map((id) => ({ value: String(id), label: `Zone ${id}` })),
+              ]}
+            />
+          </>
+        )}
 
         <div
           style={{
@@ -76,7 +146,7 @@ export default function LocationsPage() {
         ) : locations.length === 0 ? (
           <p>No active locations found.</p>
         ) : visibleLocations.length === 0 ? (
-          <p>No locations with free space found.</p>
+          <p>No locations match these filters.</p>
         ) : (
           <div
             className="tablewrap"
@@ -112,6 +182,7 @@ export default function LocationsPage() {
           </div>
         )}
       </Card>
+      {canManage && Number(id) > 0 && <WarehouseStructurePanel key={id} warehouseId={Number(id)} />}
     </>
   );
 }

@@ -20,6 +20,9 @@ public final class SimulationEngine {
         var state=new SimulationState(snapshot);
         List<Operation> operations=new ArrayList<>(); List<Violation> violations=new ArrayList<>();
         int requests=0,ranked=0,explained=0;
+        List<Checkpoint> checkpoints=new ArrayList<>(); var policy=new RelocationPolicy();
+        var validator=new SimulationInvariantValidator();
+        violations.addAll(validator.validate(state,operations,0));
         for(var batch:snapshot.arrivals()){
             state.setEvaluationDate(batch.receivingDate()); requests++;
             var groups=adapter.groups(state);
@@ -33,12 +36,17 @@ public final class SimulationEngine {
             if(!candidates.isEmpty()) {ranked++;if(candidates.stream().allMatch(c->c.explanation()!=null&&!c.explanation().isBlank())) explained++;}
             if(candidates.isEmpty()||!valid){
                 operations.add(new Operation(operations.size()+1,OperationType.REJECTION,batch.id(),null,null,state.evaluationDate(),null,null,batch.volumeDm3(),batch.weightKg(),null,valid?"NO_FEASIBLE_LOCATION":"INVALID_RECOMMENDATION"));
-                continue;
-            }
+            } else {
             var chosen=candidates.get(0);var loc=chosen.location();
             state.place(batch,loc.id());
             operations.add(new Operation(operations.size()+1,OperationType.PUTAWAY,batch.id(),null,loc.id(),state.evaluationDate(),loc.distanceToReceivingM(),loc.distanceToDestination(snapshot.products().get(batch.productId()).outboundFlow()),batch.volumeDm3(),batch.weightKg(),null,chosen.explanation()));
+            }
+            if(requests % config.checkpointInterval()==0 || requests==snapshot.arrivals().size()){
+                classes=adapter.classify(snapshot,state.evaluationDate());
+                checkpoints.add(policy.apply(state,classes,config,checkpoints.size()+1,requests,operations));
+                violations.addAll(validator.validate(state,operations,requests));
+            }
         }
-        return new SimulationResult(strategy,state.placements(),operations,violations,List.of(),requests,ranked,explained,TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start));
+        return new SimulationResult(strategy,state.placements(),operations,violations,checkpoints,requests,ranked,explained,TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start));
     }
 }

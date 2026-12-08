@@ -134,7 +134,7 @@ docker compose -p warehouse-init-test -f docker-compose.init-test.yml up -d
 docker compose -p warehouse-init-test -f docker-compose.init-test.yml ps
 ```
 
-Wait for healthy status. The initialization script creates database roles on an empty volume only. Flyway applies V1–V4 when the backend starts. Existing volumes are not reinitialized.
+Wait for healthy status. The initialization script creates database roles on an empty volume only. Flyway applies V1–V6 when the backend starts. Existing volumes are not reinitialized.
 
 ### 3. Start the backend (terminal A, repository root)
 
@@ -152,7 +152,7 @@ Set-Location backend
 mvn spring-boot:run
 ```
 
-Wait for Flyway V4 and Tomcat on 8081. Keep this terminal running. Use the default database name in `.env.example` for these commands.
+Wait for Flyway V6 or V7 and Tomcat on 8081. Keep this terminal running. Use the default database name in `.env.example` for these commands.
 
 ### 4. Load demo data (terminal B, repository root)
 

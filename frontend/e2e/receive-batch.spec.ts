@@ -62,6 +62,8 @@ test('receives a batch and shows ranked location recommendations', async ({ page
       batchId: 42,
       locationId: 12,
       locationVersion: 0,
+      strategy: 'weighted_score',
+      recommendedLocationId: 12,
     });
     placementRequests++;
     await route.fulfill({
@@ -78,8 +80,11 @@ test('receives a batch and shows ranked location recommendations', async ({ page
       },
     });
   });
+  await page.route('**/api/products', (route) =>
+    route.fulfill({ json: [{ id: 1, sku: 'SKU-1', name: 'Test product' }] }),
+  );
   await signIn(page, '/receive');
-  await page.getByLabel('Product ID *').fill('1');
+  await page.getByLabel('Product *', { exact: true }).selectOption('1');
   await page.getByLabel('Batch code *').fill('E2E-BATCH-001');
   await page.getByLabel('Quantity *').fill('5');
   await page.getByRole('button', { name: 'Get recommendation' }).click();

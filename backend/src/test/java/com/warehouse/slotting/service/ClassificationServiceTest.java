@@ -60,15 +60,19 @@ class ClassificationServiceTest {
                 .thenReturn(id);
     }
 
-    private void outboundRow(long productId, LocalDate date, int quantity, int picksCount) {
+    private record OutboundRow(long productId, LocalDate date, int quantity, int picksCount) {}
+
+    private void outboundRows(OutboundRow... rows) {
         doAnswer(invocation -> {
             RowCallbackHandler handler = invocation.getArgument(1);
-            ResultSet rs = mock(ResultSet.class);
-            when(rs.getLong("product_id")).thenReturn(productId);
-            when(rs.getDate("event_date")).thenReturn(Date.valueOf(date));
-            when(rs.getInt("quantity")).thenReturn(quantity);
-            when(rs.getInt("picks_count")).thenReturn(picksCount);
-            handler.processRow(rs);
+            for (var row : rows) {
+                ResultSet rs = mock(ResultSet.class);
+                when(rs.getLong("product_id")).thenReturn(row.productId());
+                when(rs.getDate("event_date")).thenReturn(Date.valueOf(row.date()));
+                when(rs.getInt("quantity")).thenReturn(row.quantity());
+                when(rs.getInt("picks_count")).thenReturn(row.picksCount());
+                handler.processRow(rs);
+            }
             return null;
         }).when(jdbc).query(contains("FROM outbound_history"), any(RowCallbackHandler.class), any(Object[].class));
     }
@@ -150,7 +154,8 @@ class ClassificationServiceTest {
         liveWarehouse();
         when(products.findByWarehouseIdAndArchivedFalse(1L))
                 .thenReturn(List.of(product(1L, "SPARSE")));
-        outboundRow(1L, start, 20, 3); // 5 days: [20,0,0,0,0], CV = 2 -> Z
+        outboundRows(new OutboundRow(1L, start, 20, 3),
+                new OutboundRow(1L, end, 20, 2)); // Two demand days, three zero days.
         runId(12L);
 
         var result = service.run(1L, start, end);
@@ -158,9 +163,46 @@ class ClassificationServiceTest {
 
         assertEquals("A", classified.abcClass());
         assertEquals("Z", classified.xyzClass());
-        assertEquals(3L, classified.movementCount());
-        assertEquals(0, classified.cv().compareTo(new BigDecimal("2.0000")));
+        assertEquals(5L, classified.movementCount());
+        assertEquals(0, classified.cv().compareTo(new BigDecimal("1.2247")));
         assertEquals(0, classified.cumulativeShare().compareTo(BigDecimal.ONE));
         verify(jdbc).update(contains("INSERT INTO product_classes"), any(Object[].class));
+    }
+    @Test
+    void appliesAndPersistsCustomThresholdsAndMarksOneDayInsufficient() {
+        liveWarehouse();
+        when(products.findByWarehouseIdAndArchivedFalse(1L))
+                .thenReturn(List.of(product(2L, "SECOND"), product(1L, "FIRST"), product(3L, "EMPTY")));
+        outboundRows(new OutboundRow(1L, start, 20, 6), new OutboundRow(2L, end, 10, 4));
+        runId(13L);
+
+        var defaults = service.run(1L, start, end);
+        var custom = service.run(1L, start, end, new BigDecimal("0.5"), new BigDecimal("0.3"));
+        var repeated = service.run(1L, start, end, new BigDecimal("0.5"), new BigDecimal("0.3"));
+
+        assertEquals("A", defaults.products().get(1).abcClass());
+        assertEquals("B", custom.products().get(1).abcClass());
+        assertEquals(custom.products(), repeated.products());
+        var first = custom.products().getFirst();
+        assertNull(first.xyzClass());
+        assertNull(first.cv());
+        assertEquals("insufficient data", first.note());
+        var empty = custom.products().getLast();
+        assertEquals("C", empty.abcClass());
+        assertEquals("no data", empty.note());
+        assertEquals("insufficient data", empty.xyzNote());
+        verify(jdbc, times(2)).queryForObject(contains("INSERT INTO classification_runs"), eq(Long.class),
+                eq(1L), eq(Date.valueOf(start)), eq(Date.valueOf(end)), eq(new BigDecimal("0.5")),
+                eq(new BigDecimal("0.3")), eq(new BigDecimal("0.5")), eq(new BigDecimal("1.0")));
+    }
+
+    @Test
+    void rejectsMissingOrInvalidSharesBeforeAccessingDatabase() {
+        assertThrows(UseCaseException.class, () -> service.run(1L, start, end, BigDecimal.ONE, null));
+        assertThrows(UseCaseException.class, () -> service.run(1L, start, end,
+                new BigDecimal("0.9"), new BigDecimal("0.1")));
+        assertThrows(UseCaseException.class, () -> service.run(1L, start, end,
+                new BigDecimal("0.1234"), new BigDecimal("0.2")));
+        verifyNoInteractions(jdbc, warehouses, products);
     }
 }

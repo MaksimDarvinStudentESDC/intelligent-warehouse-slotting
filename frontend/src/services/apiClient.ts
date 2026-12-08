@@ -95,7 +95,9 @@ export function setApiSession(value: string | null, handler?: () => void) {
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const requestToken = path === '/auth/login' ? null : token;
   const headers = new Headers(options?.headers);
-  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (!headers.has('Content-Type') && !(options?.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json');
+  }
   if (requestToken) headers.set('Authorization', `Bearer ${requestToken}`);
   let response: Response;
   try {

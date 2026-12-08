@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import { PackagePlus, MapPinned, ChartNoAxesCombined, Info } from 'lucide-react';
+import { PackagePlus, MapPinned, ChartNoAxesCombined } from 'lucide-react';
 
+import LatestExperimentSummary from '../components/LatestExperimentSummary';
 import { useAuth } from '../context/AuthContext';
 import { canAccess } from '../context/permissions';
 export default function HomePage() {
@@ -39,10 +40,7 @@ export default function HomePage() {
           </Link>
         )}
       </div>
-      <div className="notice">
-        <Info size={18} /> Live metrics will appear after backend integration. No demonstration
-        values are presented as real data.
-      </div>
+      {canAccess(user.role, '/compare') && <LatestExperimentSummary />}
     </>
   );
 }

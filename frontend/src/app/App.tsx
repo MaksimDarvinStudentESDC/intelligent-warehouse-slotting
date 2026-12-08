@@ -5,6 +5,7 @@ import {
   PackagePlus,
   Upload,
   ChartNoAxesCombined,
+  ChartBar,
   MapPinned,
   House,
   Menu,
@@ -17,15 +18,20 @@ import LoginPage from '../pages/LoginPage';
 import HomePage from '../pages/HomePage';
 import ReceiveBatchPage from '../pages/ReceiveBatchPage';
 import LocationsPage from '../pages/LocationsPage';
+import ConstraintViolationsPage from '../pages/ConstraintViolationsPage';
 import MovementHistoryPage from '../pages/MovementHistoryPage';
-import PlaceholderPage from '../pages/PlaceholderPage';
+import CompareStrategiesPage from '../pages/CompareStrategiesPage';
+import ProductImportPage from '../pages/ProductImportPage';
+import ClassificationPage from '../pages/ClassificationPage';
 
 const navigation = [
   { to: '/', label: 'Home', icon: House },
   { to: '/receive', label: 'Receive batch', icon: PackagePlus },
   { to: '/import', label: 'Data import', icon: Upload },
+  { to: '/classification', label: 'ABC/XYZ', icon: ChartBar },
   { to: '/compare', label: 'Compare strategies', icon: ChartNoAxesCombined },
   { to: '/locations', label: 'Locations', icon: MapPinned },
+  { to: '/violations', label: 'Constraint violations', icon: History },
   { to: '/movements', label: 'Movement history', icon: History },
 ];
 
@@ -128,25 +134,14 @@ function AppLayout() {
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/receive" element={<ReceiveBatchPage />} />
+              <Route path="/import" element={<ProductImportPage />} />
+              <Route path="/classification" element={<ClassificationPage />} />
+              <Route path="/compare" element={<CompareStrategiesPage />} />
               <Route
-                path="/import"
-                element={
-                  <PlaceholderPage
-                    title="Data import"
-                    detail="CSV validation and import will be connected when backend endpoints are available."
-                  />
-                }
+                path="/locations"
+                element={<LocationsPage canManage={user.role === 'manager'} />}
               />
-              <Route
-                path="/compare"
-                element={
-                  <PlaceholderPage
-                    title="Compare strategies"
-                    detail="B1 / B2 / Optimized experiment runner is planned for the next integration stage."
-                  />
-                }
-              />
-              <Route path="/locations" element={<LocationsPage />} />
+              <Route path="/violations" element={<ConstraintViolationsPage />} />
               <Route path="/movements" element={<MovementHistoryPage />} />
             </Routes>
           )}

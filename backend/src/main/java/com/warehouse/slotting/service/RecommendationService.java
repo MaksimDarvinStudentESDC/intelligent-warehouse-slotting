@@ -47,6 +47,15 @@ public class RecommendationService {
 
     @Transactional(readOnly = true)
     public RecommendationResponse recommend(Long batchId, Integer topN, String strategy) {
+        return recommendWithForecast(batchId, topN, strategy, null);
+    }
+
+    @Transactional(readOnly = true)
+    public RecommendationResponse recommendWithForecast(Long batchId, Integer topN, String strategy,
+                                                         Integer forecastDays) {
+        if (forecastDays != null && (forecastDays < 1 || forecastDays > DemandForecast.MAX_HORIZON_DAYS)) {
+            throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT, "Forecast days must be between 1 and 90");
+        }
         if (strategy == null || !strategies.containsKey(strategy)) {
             throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT, "Unsupported strategy: " + strategy);
         }
@@ -55,7 +64,7 @@ public class RecommendationService {
         if (topN == null && (limit < 1 || limit > 100)) {
             throw new IllegalStateException("Configured top_n must be between 1 and 100");
         }
-        return recommend(batchId, limit, strategy, new EvaluationContext(LocalDate.now(clock)));
+        return recommend(batchId, limit, strategy, new EvaluationContext(LocalDate.now(clock), forecastDays));
     }
 
     @Transactional(readOnly = true)

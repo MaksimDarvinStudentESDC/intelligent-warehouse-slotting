@@ -1,0 +1,281 @@
+{
+  "runs": [
+    {
+      "name": "VALIDATION-S1-MEDIUM-101",
+      "seed": 101,
+      "kind": "ordinary",
+      "id": 1,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S1-MEDIUM-102",
+      "seed": 102,
+      "kind": "ordinary",
+      "id": 2,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S1-MEDIUM-103",
+      "seed": 103,
+      "kind": "ordinary",
+      "id": 3,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S1-MEDIUM-104",
+      "seed": 104,
+      "kind": "ordinary",
+      "id": 4,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S1-MEDIUM-105",
+      "seed": 105,
+      "kind": "ordinary",
+      "id": 5,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S1-MEDIUM-106",
+      "seed": 106,
+      "kind": "ordinary",
+      "id": 6,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S1-MEDIUM-107",
+      "seed": 107,
+      "kind": "ordinary",
+      "id": 7,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S1-MEDIUM-108",
+      "seed": 108,
+      "kind": "ordinary",
+      "id": 8,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S1-MEDIUM-109",
+      "seed": 109,
+      "kind": "ordinary",
+      "id": 9,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S1-MEDIUM-110",
+      "seed": 110,
+      "kind": "ordinary",
+      "id": 10,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S2-MEDIUM-111",
+      "seed": 111,
+      "kind": "high_utilization",
+      "id": 11,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S2-MEDIUM-112",
+      "seed": 112,
+      "kind": "high_utilization",
+      "id": 12,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S2-MEDIUM-113",
+      "seed": 113,
+      "kind": "high_utilization",
+      "id": 13,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S2-MEDIUM-114",
+      "seed": 114,
+      "kind": "high_utilization",
+      "id": 14,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S2-MEDIUM-115",
+      "seed": 115,
+      "kind": "high_utilization",
+      "id": 15,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S2-MEDIUM-116",
+      "seed": 116,
+      "kind": "high_utilization",
+      "id": 16,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S2-MEDIUM-117",
+      "seed": 117,
+      "kind": "high_utilization",
+      "id": 17,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S2-MEDIUM-118",
+      "seed": 118,
+      "kind": "high_utilization",
+      "id": 18,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S2-MEDIUM-119",
+      "seed": 119,
+      "kind": "high_utilization",
+      "id": 19,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S2-MEDIUM-120",
+      "seed": 120,
+      "kind": "high_utilization",
+      "id": 20,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S3-MEDIUM-121",
+      "seed": 121,
+      "kind": "short_shelf_life",
+      "id": 21,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S3-MEDIUM-122",
+      "seed": 122,
+      "kind": "short_shelf_life",
+      "id": 22,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S3-MEDIUM-123",
+      "seed": 123,
+      "kind": "short_shelf_life",
+      "id": 23,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S3-MEDIUM-124",
+      "seed": 124,
+      "kind": "short_shelf_life",
+      "id": 24,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S3-MEDIUM-125",
+      "seed": 125,
+      "kind": "short_shelf_life",
+      "id": 25,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S3-MEDIUM-126",
+      "seed": 126,
+      "kind": "short_shelf_life",
+      "id": 26,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S3-MEDIUM-127",
+      "seed": 127,
+      "kind": "short_shelf_life",
+      "id": 27,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S3-MEDIUM-128",
+      "seed": 128,
+      "kind": "short_shelf_life",
+      "id": 28,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S3-MEDIUM-129",
+      "seed": 129,
+      "kind": "short_shelf_life",
+      "id": 29,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    },
+    {
+      "name": "VALIDATION-S3-MEDIUM-130",
+      "seed": 130,
+      "kind": "short_shelf_life",
+      "id": 30,
+      "status": "completed",
+      "is_valid": true,
+      "error_message": null
+    }
+  ],
+  "experiment": {
+    "id": 1,
+    "name": "Stage 5 frozen validation",
+    "protocol": "{\"config\": {\"topN\": 5, \"weights\": {\"classWeight\": 0.2, \"expiryWeight\": 0.15, \"distanceWeight\": 0.5, \"expiryHorizonDays\": 30, \"utilizationWeight\": 0.15}, \"maxRelocations\": 10, \"protocolVersion\": \"1.2-stage5\", \"generatorVersion\": \"1.2\", \"checkpointInterval\": 100, \"shortShelfLifeDays\": 30, \"implementationVersion\": \"stage5-2026-12-06\"}, \"request\": {\"name\": \"Stage 5 frozen validation\", \"scale\": \"MEDIUM\", \"purpose\": \"VALIDATION\", \"startDate\": [2026, 12, 6], \"implementationVersion\": \"stage5-2026-12-06\"}}",
+    "locked_at": "2026-12-06T15:31:16.956+00:00",
+    "outcome_level": "partially_achieved"
+  }
+}

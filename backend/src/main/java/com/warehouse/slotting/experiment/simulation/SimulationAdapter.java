@@ -11,14 +11,17 @@ public final class SimulationAdapter {
     public record Classes(String abc,String xyz) {}
     public record Candidate(Location location, String explanation, WeightedScoreCalculator.ScoreBreakdown score) {}
     public Map<Long,Classes> classify(WarehouseSnapshot snapshot) {
+        return classify(snapshot,snapshot.definition().startDate());
+    }
+    public Map<Long,Classes> classify(WarehouseSnapshot snapshot,java.time.LocalDate date) {
         var calculator=new ClassificationCalculator();
         Map<Long,int[]> daily=new TreeMap<>();
         snapshot.products().keySet().forEach(id->daily.put(id,new int[90]));
         Map<Long,Long> picks=new HashMap<>();
-        var start=snapshot.definition().startDate().minusDays(90);
-        for(var e:snapshot.demandHistory()) {
+        var start=date.minusDays(90);
+        for(var e:java.util.stream.Stream.concat(snapshot.demandHistory().stream(),snapshot.futureDemand().stream()).toList()) {
             long day=ChronoUnit.DAYS.between(start,e.date());
-            if(day<0||day>=90) throw new IllegalArgumentException("History outside window");
+            if(day<0||day>=90) continue;
             daily.get(e.productId())[(int)day]+=e.quantity();
             if(e.quantity()>0) picks.merge(e.productId(),1L,Long::sum);
         }
@@ -27,9 +30,13 @@ public final class SimulationAdapter {
         long total=picks.values().stream().mapToLong(Long::longValue).sum(), before=0;
         Map<Long,Classes> result=new TreeMap<>();
         for(long id:ids){
-            var abc=calculator.calculateAbc(before,total,.8,.15);
-            before+=picks.getOrDefault(id,0L);
-            var xyz=calculator.calculateXyz(calculator.calculateCv(Arrays.stream(daily.get(id)).boxed().toList()),.5,1.0);
+            long count = picks.getOrDefault(id, 0L);
+            var abc = count == 0 ? ClassificationCalculator.AbcClass.C
+                    : calculator.calculateAbc(before, total, ClassificationCalculator.DEFAULT_A_SHARE,
+                    ClassificationCalculator.DEFAULT_B_SHARE);
+            before += count;
+            var cv = calculator.calculateClassificationCv(Arrays.stream(daily.get(id)).boxed().toList());
+            var xyz = calculator.calculateXyz(cv, ClassificationCalculator.X_MAX, ClassificationCalculator.Y_MAX);
             result.put(id,new Classes(abc.name(),xyz==null?null:xyz.name()));
         }
         return Collections.unmodifiableMap(result);

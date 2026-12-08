@@ -24,4 +24,9 @@ public class CatalogService {
   return BatchResponse.from(batches.saveAndFlush(new Batch(p,q.batchCode(),q.quantity(),q.receivingDate(),q.expiryDate())));
  }
  @Transactional(readOnly=true) public java.util.List<BatchResponse> batches(Long warehouseId){return batches.findByWarehouseId(warehouseId).stream().map(BatchResponse::from).toList();}
+ public record ActiveProduct(Long id, String sku, String name) {}
+ @Transactional(readOnly=true) public java.util.List<ActiveProduct> activeProducts(){
+  return products.findActiveLiveProducts().stream()
+      .map(p -> new ActiveProduct(p.getId(), p.getSku(), p.getName())).toList();
+ }
 }

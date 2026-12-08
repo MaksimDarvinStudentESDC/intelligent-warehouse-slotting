@@ -53,6 +53,14 @@ public final class WeightedScoreCalculator {
                                     String abcClass, String xyzClass, LocalDate expiryDate,
                                     LocalDate evaluationDate, BigDecimal batchVolume,
                                     BigDecimal freeVolume, AccessTier accessTier) {
+        return calculate(distanceMeters, bounds, abcClass, xyzClass, expiryDate, evaluationDate,
+                batchVolume, freeVolume, accessTier, 0.0);
+    }
+
+    public ScoreBreakdown calculate(BigDecimal distanceMeters, DistanceBounds bounds,
+                                    String abcClass, String xyzClass, LocalDate expiryDate,
+                                    LocalDate evaluationDate, BigDecimal batchVolume,
+                                    BigDecimal freeVolume, AccessTier accessTier, double forecastProximityShare) {
         Objects.requireNonNull(bounds, "bounds");
         Objects.requireNonNull(evaluationDate, "evaluationDate");
         if (distanceMeters == null || distanceMeters.compareTo(bounds.min()) < 0 ||
@@ -94,6 +102,10 @@ public final class WeightedScoreCalculator {
                 case "C" -> 1.0 - 0.8 * Math.abs(d - (target + variability));
                 default -> throw new IllegalArgumentException("Invalid ABC class");
             });
+        }
+
+        if (!classificationMissing && forecastProximityShare > 0.0) {
+            c = (1.0 - forecastProximityShare) * c + forecastProximityShare * d;
         }
 
         boolean expiryUnknown = expiryDate == null;

@@ -17,7 +17,9 @@ class PlacementServiceTest {
     private final LocationRepository locations = mock(LocationRepository.class);
     private final StockMovementRepository movements = mock(StockMovementRepository.class);
     private final HardConstraintsService constraints = mock(HardConstraintsService.class);
-    private final PlacementService service = new PlacementService(batches,locations,movements,constraints, Clock.fixed(Instant.parse("2026-11-29T12:00:00Z"), ZoneOffset.UTC));
+    private final RecommendationService recommendations = mock(RecommendationService.class);
+    private final ConstraintViolationService violations = mock(ConstraintViolationService.class);
+    private final PlacementService service = new PlacementService(batches,locations,movements,constraints,recommendations,violations, Clock.fixed(Instant.parse("2026-11-29T12:00:00Z"), ZoneOffset.UTC));
     private final Warehouse warehouse = PlacementFixtures.warehouse(1);
     private final Batch batch = PlacementFixtures.batch(warehouse);
     private final Location location = PlacementFixtures.location(warehouse);
@@ -26,7 +28,14 @@ class PlacementServiceTest {
         when(batches.findByIdForUpdate(1L)).thenReturn(Optional.of(batch));
         when(locations.findByIdForUpdate(6L)).thenReturn(Optional.of(location));
     }
+    private void rankFirst(long locationId, String strategy) {
+        var item = new RecommendationItemResponse(1, locationId, "FIRST", BigDecimal.ZERO, "Ranked", null, 0L);
+        when(recommendations.recommend(1L, 1, strategy))
+                .thenReturn(new RecommendationResponse(1L, strategy, 1, List.of(item)));
+    }
+
     @Test void confirmsPlacement() {
+        rankFirst(6L, "nearest_feasible");
         when(constraints.check(1L,6L)).thenReturn(new ConstraintCheckResponse(1L,6L,"ST-06",true,List.of()));
         when(movements.saveAndFlush(any(StockMovement.class))).thenAnswer(inv -> {
             StockMovement m = inv.getArgument(0); ReflectionTestUtils.setField(m,"id",9L); return m;
@@ -45,6 +54,34 @@ class PlacementServiceTest {
         order.verify(movements).saveAndFlush(captor.capture());
         assertEquals(2L,captor.getValue().getPerformedBy()); assertEquals(MovementType.PUTAWAY,captor.getValue().getMovementType());
     }
+    @Test void alternativeRequiresNonBlankReason() {
+        rankFirst(5L, "weighted_score");
+        when(constraints.check(1L, 6L)).thenReturn(new ConstraintCheckResponse(1L, 6L, "ST-06", true, List.of()));
+        for (String reason : Arrays.asList(null, " 	 ")) {
+            rejected(new PlacementRequest(1L, 6L, 0L, "weighted_score", 5L, reason), 2L,
+                    UseCaseException.Kind.INVALID_INPUT, "Enter a reason for placing the batch in a different location.");
+        }
+    }
+
+    @Test void alternativeRecordsTrimmedReasonInMovementAndHistoryDto() {
+        rankFirst(5L, "weighted_score");
+        when(constraints.check(1L, 6L)).thenReturn(new ConstraintCheckResponse(1L, 6L, "ST-06", true, List.of()));
+        when(movements.saveAndFlush(any(StockMovement.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        service.confirm(new PlacementRequest(1L, 6L, 0L, "weighted_score", 5L, "  Easier access  "), 2L);
+        var captor = org.mockito.ArgumentCaptor.forClass(StockMovement.class);
+        verify(movements).saveAndFlush(captor.capture());
+        var history = StockMovementResponse.from(captor.getValue());
+        assertTrue(history.isOverride());
+        assertEquals("Easier access", history.overrideReason());
+    }
+
+    @Test void changedFirstRankRequiresRefresh() {
+        rankFirst(4L, "weighted_score");
+        when(constraints.check(1L, 6L)).thenReturn(new ConstraintCheckResponse(1L, 6L, "ST-06", true, List.of()));
+        rejected(new PlacementRequest(1L, 6L, 0L, "weighted_score", 5L, "Easier access"), 2L,
+                UseCaseException.Kind.CONFLICT, "STALE_RECOMMENDATION");
+    }
+
     private void rejected(PlacementRequest r, Long operator, UseCaseException.Kind kind,String message) {
         var ex = assertThrows(UseCaseException.class,()->service.confirm(r,operator));
         assertEquals(kind,ex.kind()); assertEquals(message,ex.getMessage());
@@ -67,6 +104,7 @@ class PlacementServiceTest {
         ReflectionTestUtils.setField(batch,"expiryDate",LocalDate.of(2026,11,28));
         when(constraints.check(1L,6L)).thenReturn(new ConstraintCheckResponse(1L,6L,"ST-06",true,List.of()));
         rejected(request,2L,UseCaseException.Kind.CONFLICT,"BATCH_EXPIRED");
+        verify(violations).record(eq(1L), same(batch), same(location), any(), eq(List.of("BATCH_EXPIRED")));
         assertEquals(BatchStatus.AWAITING_PUTAWAY,batch.getStatus());
     }
     @Test void infeasible() { when(constraints.check(1L,6L)).thenReturn(new ConstraintCheckResponse(1L,6L,"ST-06",false,List.of("INSUFFICIENT_VOLUME","INCOMPATIBLE_PRODUCTS"))); rejected(request,2L,UseCaseException.Kind.CONFLICT,"INSUFFICIENT_VOLUME, INCOMPATIBLE_PRODUCTS"); assertEquals(BatchStatus.AWAITING_PUTAWAY,batch.getStatus()); }

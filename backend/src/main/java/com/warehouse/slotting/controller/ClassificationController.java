@@ -1,6 +1,7 @@
 package com.warehouse.slotting.controller;
 
 import com.warehouse.slotting.service.ClassificationService;
+import com.warehouse.slotting.exception.UseCaseException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -8,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @RestController
@@ -23,13 +25,28 @@ public class ClassificationController {
     public record RunClassificationRequest(
             Long warehouseId,
             LocalDate windowStart,
-            LocalDate windowEnd
+            LocalDate windowEnd,
+            BigDecimal abcAShare,
+            BigDecimal abcBShare,
+            BigDecimal forecastDays
     ) { }
 
     @PostMapping("/run")
     @ResponseStatus(HttpStatus.CREATED)
     public ClassificationService.ClassificationResult run(
             @RequestBody RunClassificationRequest request) {
-        return service.run(request.warehouseId(), request.windowStart(), request.windowEnd());
+        if (request.forecastDays() == null) {
+            return service.run(request.warehouseId(), request.windowStart(), request.windowEnd(),
+                    request.abcAShare(), request.abcBShare());
+        }
+        int forecastDays;
+        try {
+            forecastDays = request.forecastDays().intValueExact();
+        } catch (ArithmeticException exception) {
+            throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT,
+                    "Forecast days must be a whole number between 1 and 90");
+        }
+        return service.run(request.warehouseId(), request.windowStart(), request.windowEnd(),
+                request.abcAShare(), request.abcBShare(), forecastDays);
     }
 }
