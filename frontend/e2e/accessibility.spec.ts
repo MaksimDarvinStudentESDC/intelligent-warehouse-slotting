@@ -1,6 +1,6 @@
 import { signIn } from './auth-helper';
 
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const wcagTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -21,8 +21,16 @@ const mockLocations = [
   },
 ];
 
+async function mockProducts(page: Page) {
+  await page.route('**/api/products', (route) =>
+    route.fulfill({ json: [{ id: 1, sku: 'SKU-1', name: 'Test product' }] }),
+  );
+}
+
 for (const pageInfo of pages) {
   test(`${pageInfo.name} meets automated WCAG 2.1 AA checks`, async ({ page }) => {
+    if (pageInfo.path === '/receive') await mockProducts(page);
+
     if (pageInfo.path === '/locations') {
       await page.route('**/api/warehouses/*/locations*', async (route) => {
         await route.fulfill({
@@ -56,9 +64,12 @@ for (const pageInfo of pages) {
 }
 
 test('Receive Batch validation errors meet WCAG 2.1 AA checks', async ({ page }) => {
+  await mockProducts(page);
   await signIn(page, '/receive');
 
-  await expect(page.locator('main')).toBeVisible();
+  const product = page.getByLabel('Product *', { exact: true });
+  await expect(product).toBeEnabled();
+  await expect(product).toHaveValue('');
 
   await page
     .getByRole('button', {
@@ -66,7 +77,9 @@ test('Receive Batch validation errors meet WCAG 2.1 AA checks', async ({ page })
     })
     .click();
 
-  await expect(page.getByText(/product id is required|enter a valid product id/i)).toBeVisible();
+  await expect(page.getByText('Select a product.', { exact: true })).toBeVisible();
+  await expect(product).toHaveAttribute('aria-invalid', 'true');
+  await expect(product).toHaveAccessibleDescription('Select a product.');
 
   const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
 
