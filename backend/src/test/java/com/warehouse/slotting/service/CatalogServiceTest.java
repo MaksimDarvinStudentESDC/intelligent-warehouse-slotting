@@ -4,11 +4,13 @@ import com.warehouse.slotting.exception.UseCaseException;
 import com.warehouse.slotting.dto.CreateBatchRequest;
 import com.warehouse.slotting.dto.CreateProductRequest;
 import com.warehouse.slotting.dto.UpdateProductRequest;
+import com.warehouse.slotting.dto.UpdateBatchRequest;
 import com.warehouse.slotting.entity.Batch;
 import com.warehouse.slotting.entity.CompatibilityGroup;
 import com.warehouse.slotting.entity.OutboundFlow;
 import com.warehouse.slotting.entity.Product;
 import com.warehouse.slotting.entity.Warehouse;
+import com.warehouse.slotting.entity.WarehouseKind;
 import com.warehouse.slotting.repository.BatchRepository;
 import com.warehouse.slotting.repository.CompatibilityGroupRepository;
 import com.warehouse.slotting.repository.ProductRepository;
@@ -209,6 +211,66 @@ class CatalogServiceTest {
     void archiveReturnsNotFoundForUnknownProduct() {
         assertEquals(UseCaseException.Kind.NOT_FOUND,
                 assertThrows(UseCaseException.class, () -> service.archiveProduct(999L)).kind());
+    }
+
+    @Test
+    void updateBatchKeepsIdentityAndRecalculatesTotals() {
+        var batch = awaitingBatch();
+        when(products.findByIdForUpdate(1L)).thenReturn(Optional.of(product));
+
+        var updated = service.updateBatch(9L, editRequest("  NEW-CODE  ", LocalDate.of(2027, 1, 1)));
+
+        assertEquals(9L, updated.id());
+        assertEquals("NEW-CODE", updated.batchCode());
+        assertEquals(20, updated.quantity());
+        assertEquals(0, new BigDecimal("60").compareTo(updated.volumeDm3()));
+        assertEquals(0, new BigDecimal("30").compareTo(updated.weightKg()));
+        assertEquals("AWAITING_PUTAWAY", batch.getStatus().name());
+        verify(batches).flush();
+    }
+
+    @Test
+    void updateBatchRejectsExpiredOnReceivingDateAndDuplicateCode() {
+        var batch = awaitingBatch();
+        assertEquals(UseCaseException.Kind.INVALID_INPUT, assertThrows(UseCaseException.class,
+                () -> service.updateBatch(9L, editRequest("NEW", batch.getReceivingDate()))).kind());
+
+        when(products.findByIdForUpdate(1L)).thenReturn(Optional.of(product));
+        when(batches.existsByWarehouseIdAndBatchCodeAndIdNot(1L, "DUPLICATE", 9L)).thenReturn(true);
+        assertEquals(UseCaseException.Kind.CONFLICT, assertThrows(UseCaseException.class,
+                () -> service.updateBatch(9L, editRequest("DUPLICATE", null))).kind());
+        assertEquals("ORIGINAL", batch.getBatchCode());
+        verify(batches, never()).flush();
+    }
+
+    @Test
+    void updateBatchReportsMissingBatch() {
+        assertEquals(UseCaseException.Kind.NOT_FOUND, assertThrows(UseCaseException.class,
+                () -> service.updateBatch(9L, editRequest("NEW", null))).kind());
+        verifyNoInteractions(products);
+    }
+
+    @Test
+    void updateBatchRejectsSimulationWarehouse() {
+        var batch = new Batch(product, "ORIGINAL", 10, LocalDate.of(2026, 12, 1), null);
+        when(batches.findByIdForUpdate(9L)).thenReturn(Optional.of(batch));
+        when(warehouse.getKind()).thenReturn(WarehouseKind.SIMULATION);
+        assertEquals(UseCaseException.Kind.INVALID_INPUT, assertThrows(UseCaseException.class,
+                () -> service.updateBatch(9L, editRequest("NEW", null))).kind());
+        verifyNoInteractions(products);
+    }
+
+    private Batch awaitingBatch() {
+        var batch = new Batch(product, "ORIGINAL", 10, LocalDate.of(2026, 12, 1), null);
+        org.springframework.test.util.ReflectionTestUtils.setField(batch, "id", 9L);
+        when(batches.findByIdForUpdate(9L)).thenReturn(Optional.of(batch));
+        when(warehouse.getKind()).thenReturn(WarehouseKind.LIVE);
+        when(warehouse.getId()).thenReturn(1L);
+        return batch;
+    }
+
+    private UpdateBatchRequest editRequest(String code, LocalDate expiry) {
+        return new UpdateBatchRequest(1L, code, 20, LocalDate.of(2026, 12, 1), expiry);
     }
 
     private UpdateProductRequest updateRequest(int length, Long groupId) {
