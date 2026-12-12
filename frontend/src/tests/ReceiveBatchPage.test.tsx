@@ -135,6 +135,70 @@ describe('ReceiveBatchPage', () => {
     expect(await screen.findByText('7')).toBeTruthy();
   });
 
+  it('edits a newly registered batch and clears the old selection after re-ranking', async () => {
+    const batch = {
+      id: 42,
+      productId: 1,
+      productSku: 'SKU-1',
+      productName: 'Test product',
+      batchCode: 'BATCH-TEST-001',
+      quantity: 5,
+      volumeDm3: 10,
+      weightKg: 20,
+      receivingDate: '2026-12-01',
+      expiryDate: null,
+      status: 'AWAITING_PUTAWAY',
+    };
+    createBatchMock.mockResolvedValue(batch);
+    vi.mocked(updateBatch).mockResolvedValue({ ...batch, quantity: 7 });
+    const first = {
+      rank: 1,
+      locationId: 7,
+      locationVersion: 0,
+      locationCode: 'ST-07',
+      distanceMeters: 12,
+      explanation: 'Enough capacity',
+      scoreBreakdown: null,
+    };
+    recommendMock
+      .mockResolvedValueOnce({
+        batchId: 42,
+        strategy: 'weighted_score',
+        feasibleCount: 1,
+        recommendations: [first],
+      })
+      .mockResolvedValueOnce({
+        batchId: 42,
+        strategy: 'weighted_score',
+        feasibleCount: 1,
+        recommendations: [{ ...first, locationId: 8, locationCode: 'ST-08' }],
+      });
+
+    renderPage();
+    fillValidFields();
+    submit();
+    await screen.findByRole('radio', { name: /ST-07/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit batch' }));
+    expect(screen.queryByRole('button', { name: 'Confirm placement' })).toBeNull();
+    const quantity = screen.getByRole('spinbutton', { name: 'Quantity *' }) as HTMLInputElement;
+    expect(quantity.value).toBe('5');
+    fireEvent.change(quantity, { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    const refreshed = await screen.findByRole<HTMLInputElement>('radio', { name: /ST-08/ });
+    expect(refreshed.checked).toBe(false);
+    expect(screen.queryByRole('radio', { name: /ST-07/ })).toBeNull();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Confirm placement' }).disabled,
+    ).toBe(true);
+    expect(vi.mocked(updateBatch).mock.calls[0]?.[0]).toMatchObject({
+      batchId: 42,
+      data: { quantity: 7 },
+    });
+    expect(recommendMock.mock.calls.map(([request]) => request.batchId)).toEqual([42, 42]);
+    expect(createBatchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects an empty form without calling the backend', async () => {
     renderPage();
     fireEvent.change(screen.getByRole('spinbutton', { name: /Quantity/i }), {
@@ -554,9 +618,8 @@ describe('ReceiveBatchPage', () => {
       expect(within(card).getByText(value)).toBeTruthy();
     }
     expect(card.querySelector('time')?.dateTime).toBe('2026-11-25T19:08:34Z');
-    expect(
-      (screen.getByRole('button', { name: 'Get recommendation' }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Edit batch' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Get recommendation' })).toBeNull();
     fireEvent.click(within(card).getByRole('button', { name: 'Receive another batch' }));
     expect(screen.queryByRole('region', { name: 'Placement result' })).toBeNull();
     expect(screen.getByText('No recommendation yet')).toBeTruthy();

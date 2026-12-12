@@ -93,9 +93,9 @@ export default function ReceiveBatchPage() {
   const [result, setResult] = useState<RecommendationResult | null>(null);
   const [overrideReason, setOverrideReason] = useState('');
   const [selection, setSelection] = useState<number | null>(null);
-  const [activeBatchId, setActiveBatchId] = useState<number | null>(null);
-  const [resumedBatch, setResumedBatch] = useState<Batch | null>(null);
-  const resumingBatch = resumedBatch !== null;
+  const [activeBatch, setActiveBatch] = useState<Batch | null>(null);
+  const activeBatchId = activeBatch?.id ?? null;
+  const [resumingBatch, setResumingBatch] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editReceivingDate, setEditReceivingDate] = useState('');
   const [editError, setEditError] = useState<{ title: string; message: string } | null>(null);
@@ -113,8 +113,8 @@ export default function ReceiveBatchPage() {
   const productOptions = (products.data ?? []).filter(
     (product) =>
       !editing ||
-      resumedBatch?.warehouseId === undefined ||
-      product.warehouseId === resumedBatch.warehouseId,
+      activeBatch?.warehouseId === undefined ||
+      product.warehouseId === activeBatch.warehouseId,
   );
   const refreshBatches = () => {
     void queryClient.invalidateQueries({ queryKey: ['warehouse-batches'] });
@@ -197,8 +197,8 @@ export default function ReceiveBatchPage() {
     setResult(null);
     setSelection(null);
     setOverrideReason('');
-    setResumedBatch(batch);
-    setActiveBatchId(batch.id);
+    setActiveBatch(batch);
+    setResumingBatch(true);
     rankedHeading.current?.focus();
     await requestRecommendations(batch.id);
   }
@@ -217,8 +217,6 @@ export default function ReceiveBatchPage() {
     setError(null);
     setResult(null);
     setSelection(null);
-    // Never reuse a previously created batch for a newly submitted form.
-    setActiveBatchId(null);
     if (values.expiry && values.expiry < localToday()) {
       setError({
         title: 'Batch has expired',
@@ -234,7 +232,8 @@ export default function ReceiveBatchPage() {
         receivingDate: localToday(),
         expiryDate: values.expiry || null,
       });
-      setActiveBatchId(batch.id);
+      setActiveBatch(batch);
+      setResumingBatch(false);
       await requestRecommendations(batch.id);
     } catch (cause) {
       setError(describeApiError(cause, 'Unable to register the batch.'));
@@ -255,7 +254,7 @@ export default function ReceiveBatchPage() {
   }
 
   async function saveBatch(values: FormValues) {
-    if (!resumedBatch || pending || placementMutation.isPending) return;
+    if (!activeBatch || pending || placementMutation.isPending) return;
     if (!editReceivingDate || (values.expiry && values.expiry <= editReceivingDate)) {
       setEditError({
         title: 'Check the batch dates',
@@ -267,7 +266,7 @@ export default function ReceiveBatchPage() {
     setEditError(null);
     try {
       const updated = await editMutation.mutateAsync({
-        batchId: resumedBatch.id,
+        batchId: activeBatch.id,
         data: {
           productId: Number(values.productId),
           batchCode: values.batchCode,
@@ -276,7 +275,7 @@ export default function ReceiveBatchPage() {
           expiryDate: values.expiry || null,
         },
       });
-      setResumedBatch(updated);
+      setActiveBatch(updated);
       setResult(null);
       setSelection(null);
       setOverrideReason('');
@@ -325,8 +324,8 @@ export default function ReceiveBatchPage() {
     setResult(null);
     setSelection(null);
     setOverrideReason('');
-    setActiveBatchId(null);
-    setResumedBatch(null);
+    setResumingBatch(false);
+    setActiveBatch(null);
     setEditing(false);
     setEditError(null);
     setStrategy('weighted_score');
@@ -405,29 +404,29 @@ export default function ReceiveBatchPage() {
       <div className="columns">
         <Card className="panel">
           <h2>1. Batch details</h2>
-          {resumedBatch && !editing && (
+          {activeBatch && !editing && (
             <dl>
               <dt>Product</dt>
               <dd>
-                {[resumedBatch.productSku, resumedBatch.productName].filter(Boolean).join(' — ') ||
+                {[activeBatch.productSku, activeBatch.productName].filter(Boolean).join(' — ') ||
                   'Product details unavailable'}
               </dd>
               <dt>Batch code</dt>
-              <dd>{resumedBatch.batchCode}</dd>
+              <dd>{activeBatch.batchCode}</dd>
               <dt>Quantity</dt>
-              <dd>{resumedBatch.quantity}</dd>
+              <dd>{activeBatch.quantity}</dd>
               <dt>Receiving date</dt>
-              <dd>{resumedBatch.receivingDate}</dd>
+              <dd>{activeBatch.receivingDate}</dd>
               <dt>Expiry date</dt>
-              <dd>{resumedBatch.expiryDate ?? '—'}</dd>
+              <dd>{activeBatch.expiryDate ?? '—'}</dd>
             </dl>
           )}
-          {resumedBatch && !editing && !placed && !conflict?.terminal && (
+          {activeBatch && !editing && !placed && !conflict?.terminal && (
             <Button
               type="button"
               variant="secondary"
               disabled={pending || placementMutation.isPending}
-              onClick={() => editBatch(resumedBatch)}
+              onClick={() => editBatch(activeBatch)}
             >
               Edit batch
             </Button>
@@ -437,17 +436,20 @@ export default function ReceiveBatchPage() {
               {editError.message}
             </Alert>
           )}
-          {!resumingBatch && <p className="hint">Fields marked * are required.</p>}
-          {error && !resumingBatch && (
+          {!activeBatch && <p className="hint">Fields marked * are required.</p>}
+          {error && !activeBatch && (
             <Alert tone="error" title={error.title}>
               {error.message}
             </Alert>
           )}
           <form noValidate onSubmit={handleSubmit(editing ? saveBatch : submit)}>
             <fieldset
-              hidden={resumingBatch && !editing}
+              hidden={activeBatch !== null && !editing}
               disabled={
-                (resumingBatch && !editing) || placed || placementMutation.isPending || pending
+                (activeBatch !== null && !editing) ||
+                placed ||
+                placementMutation.isPending ||
+                pending
               }
               style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
             >
@@ -460,15 +462,15 @@ export default function ReceiveBatchPage() {
                     label: products.isPending ? 'Loading products…' : 'Select a product',
                   },
                   ...(editing &&
-                  resumedBatch?.productId !== undefined &&
-                  !productOptions.some((product) => product.id === resumedBatch.productId)
+                  activeBatch?.productId !== undefined &&
+                  !productOptions.some((product) => product.id === activeBatch.productId)
                     ? [
                         {
-                          value: String(resumedBatch.productId),
+                          value: String(activeBatch.productId),
                           label:
-                            [resumedBatch.productSku, resumedBatch.productName]
+                            [activeBatch.productSku, activeBatch.productName]
                               .filter(Boolean)
-                              .join(' — ') || `Product #${resumedBatch.productId}`,
+                              .join(' — ') || `Product #${activeBatch.productId}`,
                         },
                       ]
                     : []),
@@ -539,7 +541,7 @@ export default function ReceiveBatchPage() {
                     <select
                       id="recommendation-strategy"
                       value={strategy}
-                      disabled={activeBatchId !== null}
+                      disabled={activeBatch !== null}
                       onChange={(event) =>
                         setStrategy(event.target.value as RecommendationStrategy)
                       }
@@ -561,7 +563,7 @@ export default function ReceiveBatchPage() {
                       max={90}
                       step={1}
                       value={forecastHorizon}
-                      disabled={activeBatchId !== null}
+                      disabled={activeBatch !== null}
                       onChange={(event) => setForecastHorizon(event.target.value)}
                     />
                   )}
@@ -576,30 +578,17 @@ export default function ReceiveBatchPage() {
               )}
             </fieldset>
           </form>
-          {!resumingBatch &&
-            activeBatchId !== null &&
-            !result &&
-            !recommendationMutation.isPending && (
-              <div>
-                <p className="hint">
-                  Batch #{activeBatchId} was registered. Recommendations could not be loaded.
-                </p>
-                <Button type="button" onClick={() => void requestRecommendations(activeBatchId)}>
-                  Retry recommendations for batch #{activeBatchId}
-                </Button>
-              </div>
-            )}
         </Card>
         <Card className="panel">
           <h2 ref={rankedHeading} tabIndex={-1}>
             2. Ranked locations
           </h2>
-          {resumingBatch && error && (
+          {activeBatch && error && (
             <Alert tone="error" title={error.title}>
               {error.message}
             </Alert>
           )}
-          {resumingBatch && activeBatchId !== null && error && !result && !pending && !editing && (
+          {activeBatchId !== null && error && !result && !pending && !editing && (
             <Button type="button" onClick={() => void requestRecommendations(activeBatchId)}>
               Retry recommendations for batch #{activeBatchId}
             </Button>
@@ -702,7 +691,7 @@ export default function ReceiveBatchPage() {
           )}
           {!editing &&
             (Boolean(result?.recommendations.length) ||
-              (resumingBatch && !placed && !conflict?.terminal)) && (
+              (activeBatch && !placed && !conflict?.terminal)) && (
               <div className="action-group">
                 {Boolean(result?.recommendations.length) && (
                   <Button
@@ -714,7 +703,7 @@ export default function ReceiveBatchPage() {
                     {placed ? 'Placement confirmed' : 'Confirm placement'}
                   </Button>
                 )}
-                {resumingBatch && !placed && !conflict?.terminal && (
+                {activeBatch && !placed && !conflict?.terminal && (
                   <Button
                     type="button"
                     variant="secondary"
