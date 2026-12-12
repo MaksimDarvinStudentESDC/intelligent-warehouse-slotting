@@ -1,12 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Input from '../components/ui/Input';
+import Select from '../components/ui/Select';
 import Card from '../components/ui/Card';
 import Alert from '../components/ui/Alert';
 import Spinner from '../components/ui/Spinner';
 import Button from '../components/ui/Button';
 import MovementHistoryTable from '../components/MovementHistoryTable';
-import { getMovements, type MovementFilters } from '../services/movementService';
+import {
+  getMovementFilterOptions,
+  getMovements,
+  type MovementFilters,
+} from '../services/movementService';
 import './MovementHistoryPage.css';
 
 const defaults = { warehouse: '1', product: '', location: '', from: '', to: '', size: '20' };
@@ -27,6 +32,8 @@ export default function MovementHistoryPage() {
     warehouseId: number;
     filters: MovementFilters;
     size: number;
+    productLabel?: string;
+    locationLabel?: string;
   }>({ warehouseId: 1, filters: {}, size: 20 });
   const [page, setPage] = useState(0);
   const [error, setError] = useState('');
@@ -38,15 +45,23 @@ export default function MovementHistoryPage() {
     retry: false,
   });
   const update = (key: keyof typeof defaults, value: string) =>
-    setDraft((old) => ({ ...old, [key]: value }));
+    setDraft((old) =>
+      key === 'warehouse' && old.warehouse !== value
+        ? { ...old, warehouse: value, product: '', location: '' }
+        : { ...old, [key]: value },
+    );
   const warehouseValid = positiveId(draft.warehouse);
-  const productValid = !draft.product || positiveId(draft.product);
-  const locationValid = !draft.location || positiveId(draft.location);
+  const options = useQuery({
+    queryKey: ['movement-filter-options', Number(draft.warehouse)],
+    queryFn: ({ signal }) => getMovementFilterOptions(Number(draft.warehouse), signal),
+    enabled: warehouseValid,
+    retry: false,
+  });
   const datesValid = !draft.from || !draft.to || draft.from <= draft.to;
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!warehouseValid || !productValid || !locationValid || !datesValid) {
+    if (!warehouseValid || !datesValid) {
       setError('Correct the invalid filters before applying.');
       return;
     }
@@ -57,7 +72,13 @@ export default function MovementHistoryPage() {
         from: dateBoundary(draft.from),
         to: dateBoundary(draft.to, true),
       };
-      setApplied({ warehouseId: Number(draft.warehouse), filters, size: Number(draft.size) });
+      setApplied({
+        warehouseId: Number(draft.warehouse),
+        filters,
+        size: Number(draft.size),
+        productLabel: options.data?.products.find(({ id }) => id === filters.productId)?.label,
+        locationLabel: options.data?.locations.find(({ id }) => id === filters.locationId)?.label,
+      });
       setPage(0);
       setError('');
     } catch {
@@ -90,28 +111,22 @@ export default function MovementHistoryPage() {
               onChange={(e) => update('warehouse', e.target.value)}
               error={warehouseValid ? undefined : 'Enter a positive whole warehouse ID.'}
             />
-            <Input
-              id="movement-product"
-              label="Product ID"
-              type="number"
-              min="1"
-              step="1"
-              placeholder="All products"
-              value={draft.product}
-              onChange={(e) => update('product', e.target.value)}
-              error={productValid ? undefined : 'Enter a positive whole product ID.'}
-            />
-            <Input
-              id="movement-location"
-              label="Location ID"
-              type="number"
-              min="1"
-              step="1"
-              placeholder="All locations"
-              value={draft.location}
-              onChange={(e) => update('location', e.target.value)}
-              error={locationValid ? undefined : 'Enter a positive whole location ID.'}
-            />
+            {(['product', 'location'] as const).map((field) => (
+              <Select
+                key={field}
+                id={`movement-${field}`}
+                label={field === 'product' ? 'Product' : 'Location'}
+                value={draft[field]}
+                onChange={(event) => update(field, event.target.value)}
+                disabled={!warehouseValid || !options.isSuccess}
+                options={[
+                  { value: '', label: field === 'product' ? 'All products' : 'All locations' },
+                  ...(options.data?.[field === 'product' ? 'products' : 'locations'] ?? []).map(
+                    ({ id, label }) => ({ value: String(id), label }),
+                  ),
+                ]}
+              />
+            ))}
             <div className="ui-field">
               <label className="ui-label" htmlFor="movement-size">
                 Page size
@@ -146,9 +161,17 @@ export default function MovementHistoryPage() {
             />
           </div>
           <p className="hint">
-            Dates are inclusive and use your local timezone. Location ID matches either source or
+            Dates are inclusive and use your local timezone. Location matches either source or
             destination.
           </p>
+          {warehouseValid && options.isPending && <Spinner label="Loading filter options…" />}
+          {options.isError && (
+            <Alert tone="error" title="Unable to load filter options">
+              <Button type="button" variant="secondary" onClick={() => void options.refetch()}>
+                Retry loading filters
+              </Button>
+            </Alert>
+          )}
           {error && <Alert tone="error">{error}</Alert>}
           <div className="movement-actions">
             <Button type="submit">Apply filters</Button>
@@ -159,12 +182,8 @@ export default function MovementHistoryPage() {
         </form>
         <p className="hint">
           Results for warehouse #{applied.warehouseId}
-          {applied.filters.productId !== undefined
-            ? ` · Product #${applied.filters.productId}`
-            : ''}
-          {applied.filters.locationId !== undefined
-            ? ` · Location #${applied.filters.locationId}`
-            : ''}
+          {applied.productLabel ? ` · ${applied.productLabel}` : ''}
+          {applied.locationLabel ? ` · ${applied.locationLabel}` : ''}
           {applied.filters.from
             ? ` · From ${new Date(applied.filters.from).toLocaleDateString()}`
             : ''}

@@ -23,3 +23,17 @@ test('sends bearer token and logs out on 401', async ({ page }) => {
   await page.getByRole('link', { name: /view locations/i }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test('restores a signed-in operator on the same page after reload', async ({ page }) => {
+  await page.route('**/api/warehouses/1/locations', (route) => route.fulfill({ json: [] }));
+  await signIn(page, '/locations');
+  const currentUser = page.waitForRequest('**/api/auth/me');
+  await page.reload();
+  expect((await currentUser).headers().authorization).toBe('Bearer mock-token');
+  await expect(page).toHaveURL(/\/locations$/);
+  await expect(page.getByRole('heading', { name: 'Storage locations' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+});

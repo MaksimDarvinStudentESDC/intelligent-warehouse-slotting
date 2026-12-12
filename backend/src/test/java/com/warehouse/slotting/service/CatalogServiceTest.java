@@ -3,6 +3,7 @@ package com.warehouse.slotting.service;
 import com.warehouse.slotting.exception.UseCaseException;
 import com.warehouse.slotting.dto.CreateBatchRequest;
 import com.warehouse.slotting.dto.CreateProductRequest;
+import com.warehouse.slotting.dto.UpdateProductRequest;
 import com.warehouse.slotting.entity.Batch;
 import com.warehouse.slotting.entity.CompatibilityGroup;
 import com.warehouse.slotting.entity.OutboundFlow;
@@ -107,7 +108,7 @@ class CatalogServiceTest {
 
     @Test
     void createBatch_savesBatchAndCalculatesTotals() {
-        when(products.findById(1L)).thenReturn(Optional.of(product));
+        when(products.findByIdForUpdate(1L)).thenReturn(Optional.of(product));
         when(warehouse.getId()).thenReturn(1L);
         when(batches.saveAndFlush(any(Batch.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -125,7 +126,7 @@ class CatalogServiceTest {
 
     @Test
     void createBatch_rejectsExpiryDateOnReceivingDate() {
-        when(products.findById(1L)).thenReturn(Optional.of(product));
+        when(products.findByIdForUpdate(1L)).thenReturn(Optional.of(product));
 
         UseCaseException exception = assertThrows(
                 UseCaseException.class,
@@ -137,7 +138,7 @@ class CatalogServiceTest {
 
     @Test
     void createBatch_rejectsDuplicateBatchCode() {
-        when(products.findById(1L)).thenReturn(Optional.of(product));
+        when(products.findByIdForUpdate(1L)).thenReturn(Optional.of(product));
         when(warehouse.getId()).thenReturn(1L);
         when(batches.existsByWarehouseIdAndBatchCode(1L, "BATCH-001"))
                 .thenReturn(true);
@@ -148,5 +149,70 @@ class CatalogServiceTest {
         );
         assertEquals(UseCaseException.Kind.CONFLICT, exception.kind());
         verify(batches, never()).saveAndFlush(any(Batch.class));
+    }
+
+    @Test
+    void updateRecalculatesProductVolumeAndPreservesExistingBatchTotals() {
+        when(warehouse.getId()).thenReturn(1L);
+        when(products.findByIdForUpdate(1L)).thenReturn(Optional.of(product));
+        var existingBatch = new Batch(product, "EXISTING", 10, LocalDate.of(2026, 12, 1), null);
+
+        var updated = service.updateProduct(1L, updateRequest(300, null));
+
+        assertEquals("EDITED-001", updated.sku());
+        assertEquals("Updated product", updated.name());
+        assertEquals(0, new BigDecimal("4.5").compareTo(updated.unitVolumeDm3()));
+        assertEquals(0, new BigDecimal("2.5").compareTo(updated.unitWeightKg()));
+        assertEquals(0, new BigDecimal("30").compareTo(existingBatch.getVolumeDm3()));
+        assertEquals(0, new BigDecimal("15").compareTo(existingBatch.getWeightKg()));
+        verify(products).flush();
+    }
+
+    @Test
+    void updateRejectsGroupOutsideWarehouse() {
+        when(warehouse.getId()).thenReturn(1L);
+        when(products.findByIdForUpdate(1L)).thenReturn(Optional.of(product));
+
+        var error = assertThrows(UseCaseException.class, () -> service.updateProduct(1L, updateRequest(300, 99L)));
+
+        assertEquals(UseCaseException.Kind.INVALID_INPUT, error.kind());
+        assertEquals("DEMO-001", product.getSku());
+        verify(products, never()).flush();
+    }
+
+    @Test
+    void archiveIsIdempotentAndBlocksUpdatesAndNewBatches() {
+        when(products.findByIdForUpdate(1L)).thenReturn(Optional.of(product));
+
+        assertTrue(service.archiveProduct(1L).archived());
+        assertTrue(service.archiveProduct(1L).archived());
+        assertEquals(UseCaseException.Kind.CONFLICT,
+                assertThrows(UseCaseException.class, () -> service.updateProduct(1L, updateRequest(300, null))).kind());
+        assertEquals(UseCaseException.Kind.INVALID_INPUT,
+                assertThrows(UseCaseException.class, () -> service.createBatch(batchRequest("NEW", null))).kind());
+        verifyNoInteractions(batches);
+        verify(products, never()).delete(any(Product.class));
+    }
+
+    @Test
+    void updateMapsDuplicateSkuToConflict() {
+        when(products.findByIdForUpdate(1L)).thenReturn(Optional.of(product));
+        doThrow(new org.springframework.dao.DataIntegrityViolationException("duplicate",
+                new java.sql.SQLException("unique warehouse and SKU", "23505"))).when(products).flush();
+
+        var error = assertThrows(UseCaseException.class, () -> service.updateProduct(1L, updateRequest(300, null)));
+
+        assertEquals(UseCaseException.Kind.CONFLICT, error.kind());
+    }
+
+    @Test
+    void archiveReturnsNotFoundForUnknownProduct() {
+        assertEquals(UseCaseException.Kind.NOT_FOUND,
+                assertThrows(UseCaseException.class, () -> service.archiveProduct(999L)).kind());
+    }
+
+    private UpdateProductRequest updateRequest(int length, Long groupId) {
+        return new UpdateProductRequest("EDITED-001", "Updated product", length, 150, 100,
+                new BigDecimal("2.5"), groupId, null, OutboundFlow.PICKING);
     }
 }

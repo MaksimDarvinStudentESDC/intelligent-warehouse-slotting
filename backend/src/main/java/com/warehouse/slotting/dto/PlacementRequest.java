@@ -21,6 +21,7 @@ public record PlacementRequest(
     public PlacementRequest(Long batchId, Long locationId, Long locationVersion) {
         this(batchId, locationId, locationVersion, null, null, null, null);
     }
+
     public PlacementRequest(Long batchId, Long locationId, Long locationVersion,
                             String strategy, Long recommendedLocationId, String overrideReason) {
         this(batchId, locationId, locationVersion, strategy, recommendedLocationId, overrideReason, null);

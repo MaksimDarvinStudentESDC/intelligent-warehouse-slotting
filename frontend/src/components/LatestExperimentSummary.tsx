@@ -3,6 +3,7 @@ import { getComparison, listExperiments } from '../services/experimentService';
 import { strategies, strategyNames } from '../types/experiment';
 import Alert from './ui/Alert';
 import Card from './ui/Card';
+import Button from './ui/Button';
 import Spinner from './ui/Spinner';
 
 const metrics = [
@@ -14,12 +15,16 @@ const metrics = [
 const format = new Intl.NumberFormat('en', { maximumFractionDigits: 2 });
 
 export default function LatestExperimentSummary() {
-  const history = useQuery({ queryKey: ['experiments'], queryFn: listExperiments, retry: false });
+  const history = useQuery({
+    queryKey: ['experiments'],
+    queryFn: () => listExperiments({ signal: AbortSignal.timeout(15000) }),
+    retry: false,
+  });
   // The API orders experiments newest first and assigns an outcome after validation finishes.
-  const latest = history.data?.find((experiment) => experiment.outcome_level !== null);
+  const latest = history.data?.find((experiment) => experiment.outcome_level != null);
   const comparison = useQuery({
     queryKey: ['experiment-comparison', latest?.id],
-    queryFn: () => getComparison(latest!.id),
+    queryFn: () => getComparison(latest!.id, AbortSignal.timeout(15000)),
     enabled: latest !== undefined,
     retry: false,
   });
@@ -33,7 +38,14 @@ export default function LatestExperimentSummary() {
         </p>
       )}
       {history.isError || comparison.isError ? (
-        <Alert tone="error">Unable to load experiment metrics.</Alert>
+        <Alert tone="error" title="Unable to load experiment metrics">
+          <Button
+            variant="secondary"
+            onClick={() => void (history.isError ? history.refetch() : comparison.refetch())}
+          >
+            Retry loading metrics
+          </Button>
+        </Alert>
       ) : history.isPending || (latest && comparison.isPending) ? (
         <Spinner label="Loading experiment metrics…" />
       ) : !latest ? (

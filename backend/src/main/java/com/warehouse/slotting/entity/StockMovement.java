@@ -44,11 +44,12 @@ public class StockMovement {
 
     public static StockMovement putaway(Batch batch, Location location,
                                         Long performedBy, OffsetDateTime performedAt) {
-        return putaway(batch, location, performedBy, performedAt, null);
+        return putaway(batch, location, performedBy, performedAt, false, null);
     }
 
     public static StockMovement putaway(Batch batch, Location location,
-                                        Long performedBy, OffsetDateTime performedAt, String overrideReason) {
+                                        Long performedBy, OffsetDateTime performedAt,
+                                        boolean override, String overrideReason) {
         if (overrideReason != null && overrideReason.isBlank()) {
             throw new IllegalArgumentException("Override reason must not be blank");
         }
@@ -67,7 +68,7 @@ public class StockMovement {
         movement.batch = batch;
         movement.toLocation = location;
         movement.movementType = MovementType.PUTAWAY;
-        movement.override = overrideReason != null;
+        movement.override = override;
         movement.overrideReason = overrideReason;
         movement.performedBy = performedBy;
         movement.performedAt = performedAt;

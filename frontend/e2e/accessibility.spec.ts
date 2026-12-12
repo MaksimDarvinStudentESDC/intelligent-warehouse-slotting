@@ -21,15 +21,16 @@ const mockLocations = [
   },
 ];
 
-async function mockProducts(page: Page) {
+async function mockReceivingData(page: Page) {
   await page.route('**/api/products', (route) =>
     route.fulfill({ json: [{ id: 1, sku: 'SKU-1', name: 'Test product' }] }),
   );
+  await page.route('**/api/warehouses/1/batches', (route) => route.fulfill({ json: [] }));
 }
 
 for (const pageInfo of pages) {
   test(`${pageInfo.name} meets automated WCAG 2.1 AA checks`, async ({ page }) => {
-    if (pageInfo.path === '/receive') await mockProducts(page);
+    if (pageInfo.path === '/receive') await mockReceivingData(page);
 
     if (pageInfo.path === '/locations') {
       await page.route('**/api/warehouses/*/locations*', async (route) => {
@@ -64,7 +65,7 @@ for (const pageInfo of pages) {
 }
 
 test('Receive Batch validation errors meet WCAG 2.1 AA checks', async ({ page }) => {
-  await mockProducts(page);
+  await mockReceivingData(page);
   await signIn(page, '/receive');
 
   const product = page.getByLabel('Product *', { exact: true });

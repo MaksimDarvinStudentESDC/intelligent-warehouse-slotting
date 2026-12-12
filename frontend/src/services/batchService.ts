@@ -7,6 +7,12 @@ import type {
 } from '../types/api';
 export const createBatch = (data: CreateBatch) =>
   api<Batch>('/batches', { method: 'POST', body: JSON.stringify(data) });
+export const updateBatch = ({ batchId, data }: { batchId: number; data: CreateBatch }) =>
+  api<Batch>(`/batches/${batchId}`, { method: 'PUT', body: JSON.stringify(data) });
+
+export const getWarehouseBatches = (warehouseId: number) =>
+  api<Batch[]>(`/warehouses/${warehouseId}/batches`);
+
 export const recommend = ({
   batchId,
   strategy,
@@ -22,4 +28,4 @@ export const recommend = ({
   );
 
 export const getActiveProducts = () =>
-  api<{ id: number; sku: string; name: string }[]>('/products');
+  api<{ id: number; sku: string; name: string; warehouseId?: number }[]>('/products');

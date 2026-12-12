@@ -23,11 +23,15 @@ export default function LocationsPage({ canManage = false }: { canManage?: boole
   });
 
   const locations = q.data ?? [];
-  const byZone = new Map<number, { occupied: number; capacity: number }>();
+  const byZone = new Map<number, { label: string; occupied: number; capacity: number }>();
   let totalOccupied = 0;
   let totalCapacity = 0;
   for (const location of locations) {
-    const totals = byZone.get(location.zoneId) ?? { occupied: 0, capacity: 0 };
+    const totals = byZone.get(location.zoneId) ?? {
+      label: location.zoneName ?? `Zone ${location.zoneId}`,
+      occupied: 0,
+      capacity: 0,
+    };
     totals.occupied += location.occupiedDm3;
     totals.capacity += location.capacityDm3;
     byZone.set(location.zoneId, totals);
@@ -84,7 +88,7 @@ export default function LocationsPage({ canManage = false }: { canManage?: boole
                 <tbody>
                   {[
                     { label: 'Warehouse total', occupied: totalOccupied, capacity: totalCapacity },
-                    ...zoneIds.map((id) => ({ label: `Zone ${id}`, ...byZone.get(id)! })),
+                    ...zoneIds.map((id) => byZone.get(id)!),
                   ].map(({ label, occupied, capacity }) => (
                     <tr key={label}>
                       <th scope="row">{label}</th>
@@ -103,7 +107,7 @@ export default function LocationsPage({ canManage = false }: { canManage?: boole
               onChange={(e) => setZone(e.target.value)}
               options={[
                 { value: '', label: 'All zones' },
-                ...zoneIds.map((id) => ({ value: String(id), label: `Zone ${id}` })),
+                ...zoneIds.map((id) => ({ value: String(id), label: byZone.get(id)!.label })),
               ]}
             />
           </>
@@ -171,7 +175,7 @@ export default function LocationsPage({ canManage = false }: { canManage?: boole
                     <td>
                       <strong>{l.code}</strong>
                     </td>
-                    <td>{l.zoneId}</td>
+                    <td>{byZone.get(l.zoneId)?.label}</td>
                     <td>{l.occupiedDm3} dm³</td>
                     <td>{l.capacityDm3} dm³</td>
                     <td>{Math.max(0, l.capacityDm3 - l.occupiedDm3).toFixed(1)} dm³</td>

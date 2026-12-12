@@ -6,12 +6,17 @@ export type Batch = {
   weightKg: number;
   receivingDate: string;
   expiryDate: string | null;
+  warehouseId?: number;
+  productId?: number;
+  productName?: string;
+  productSku?: string;
   status: string;
 };
 export type Location = {
   id: number;
   code: string;
   zoneId: number;
+  zoneName?: string;
   capacityDm3: number;
   occupiedDm3: number;
   maxWeightKg: number;
@@ -88,6 +93,7 @@ export interface StockMovementResponse {
   batchId: number;
   batchCode: string;
   productId: number;
+  productName?: string;
   fromLocationId: number | null;
   fromLocationCode: string | null;
   toLocationId: number;

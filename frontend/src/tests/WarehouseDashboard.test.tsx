@@ -82,5 +82,5 @@ it('uses the newest completed validation and displays its comparison KPIs', asyn
   expect(screen.getByText('#8 — Completed')).toBeTruthy();
   expect(screen.getAllByRole('rowheader')).toHaveLength(12);
   expect(screen.getAllByText('60')).toHaveLength(3);
-  expect(getComparison).toHaveBeenCalledExactlyOnceWith(8);
+  expect(getComparison).toHaveBeenCalledExactlyOnceWith(8, expect.any(AbortSignal));
 });

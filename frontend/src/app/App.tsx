@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import {
   Warehouse,
+  Users,
   PackagePlus,
+  Package,
   Upload,
   ChartNoAxesCombined,
   ChartBar,
@@ -14,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { canAccess } from '../context/permissions';
+import UserAdministrationPage from '../pages/UserAdministrationPage';
 import LoginPage from '../pages/LoginPage';
 import HomePage from '../pages/HomePage';
 import ReceiveBatchPage from '../pages/ReceiveBatchPage';
@@ -22,11 +25,14 @@ import ConstraintViolationsPage from '../pages/ConstraintViolationsPage';
 import MovementHistoryPage from '../pages/MovementHistoryPage';
 import CompareStrategiesPage from '../pages/CompareStrategiesPage';
 import ProductImportPage from '../pages/ProductImportPage';
+import ProductCatalogPage from '../pages/ProductCatalogPage';
 import ClassificationPage from '../pages/ClassificationPage';
 
 const navigation = [
   { to: '/', label: 'Home', icon: House },
+  { to: '/users', label: 'Users', icon: Users },
   { to: '/receive', label: 'Receive batch', icon: PackagePlus },
+  { to: '/products', label: 'Products', icon: Package },
   { to: '/import', label: 'Data import', icon: Upload },
   { to: '/classification', label: 'ABC/XYZ', icon: ChartBar },
   { to: '/compare', label: 'Compare strategies', icon: ChartNoAxesCombined },
@@ -133,7 +139,9 @@ function AppLayout() {
           ) : (
             <Routes>
               <Route path="/" element={<HomePage />} />
+              <Route path="/users" element={<UserAdministrationPage />} />
               <Route path="/receive" element={<ReceiveBatchPage />} />
+              <Route path="/products" element={<ProductCatalogPage />} />
               <Route path="/import" element={<ProductImportPage />} />
               <Route path="/classification" element={<ClassificationPage />} />
               <Route path="/compare" element={<CompareStrategiesPage />} />

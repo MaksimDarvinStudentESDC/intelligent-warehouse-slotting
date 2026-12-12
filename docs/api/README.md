@@ -201,7 +201,7 @@ Swagger UI allows developers to inspect endpoints, request parameters and respon
 
 ## 10. Execute Your First API Request
 
-An existing active account with a BCrypt password hash is required. The current API has no registration or account-management endpoint. Demo warehouse initialization does not provision accounts. Ask the local database administrator to provision a development account with an appropriate role; never store plaintext passwords in the database.
+An existing active account with a BCrypt password hash is required. There is no public registration. An Admin can provision accounts through the account-management API. Demo warehouse initialization does not provision accounts. Ask the local database administrator to provision a development account with an appropriate role; never store plaintext passwords in the database.
 
 In Swagger UI, execute `POST /api/auth/login` with the account login and password. Copy the returned `accessToken`, click **Authorize**, and paste the token without the `Bearer` prefix. Use `GET /api/auth/me` to verify the account. Swagger logout removes its stored authorization, not the server-side validity of the token.
 
@@ -248,7 +248,14 @@ Actual identifiers and values depend on database contents. A successful response
 |---|---|---|
 | POST | `/api/auth/login` | Authenticate an existing account |
 | GET | `/api/auth/me` | Retrieve the current authenticated user |
+| GET | `/api/admin/users` | List accounts without password fields |
+| POST | `/api/admin/users` | Create an account with `login`, `fullName`, `password` and `role` |
+| PUT | `/api/admin/users/{id}/role` | Assign a role using `{"role":"planner"}` |
+| POST | `/api/admin/users/{id}/deactivate` | Deactivate an account |
 | POST | `/api/products` | Create a product |
+| GET | `/api/products/catalog` | List editable product details for the planner |
+| PUT | `/api/products/{productId}` | Replace editable fields of an active product |
+| POST | `/api/products/{productId}/archive` | Archive a product |
 | POST | `/api/batches` | Register an incoming batch |
 | GET | `/api/warehouses/{warehouseId}/batches` | Retrieve warehouse batches |
 | GET | `/api/warehouses/{warehouseId}/locations` | Retrieve active storage locations |
@@ -258,7 +265,22 @@ Actual identifiers and values depend on database contents. A successful response
 | POST | `/api/placements/confirm` | Confirm a putaway (operator) |
 | GET | `/api/warehouses/{warehouseId}/movements` | Filter and page movement history (operator, planner, manager) |
 
-Login is public. All other listed operations require a Bearer token. Product creation and classification require planner; batch creation, constraint checks and recommendations require operator; warehouse lists allow operator, planner and manager. All five roles can access `/api/auth/me`. Unspecified endpoints are denied (except explicitly public documentation resources).
+Login is public. All other listed operations require a Bearer token. Product creation, editing, archiving and classification require planner; batch creation, constraint checks and recommendations require operator; warehouse lists allow operator, planner and manager. All five roles can access `/api/auth/me`. Unspecified endpoints are denied (except explicitly public documentation resources).
+
+Account administration requires the Admin role. Create accounts with a password of at least eight characters
+and at most 72 UTF-8 bytes. Responses contain account details and active status without password fields.
+Duplicate logins (case-insensitive) and attempts to remove your own Admin role or deactivate your own
+account return `409`. Role changes and deactivation take effect on the next authenticated request.
+
+Product updates accept `sku`, `name`, `lengthMm`, `widthMm`, `heightMm`, `unitWeightKg` and
+`outboundFlow`. Omit or send `null` for `compatibilityGroupId` and `shelfLifeDays` to clear them.
+The product remains in its warehouse and its unit volume is recalculated from the dimensions.
+A duplicate SKU in the warehouse or an attempt to edit an archived product returns `409`.
+
+Archiving requires no request body and can be repeated. Both operations return `200` with
+product details, including `archived`, or `404` if the product does not exist. Archived products
+are excluded from the active picker and cannot receive new batches. Existing batches retain
+their stored volume and weight. Placement rules that read product metadata use current values.
 
 Placement confirmation requires the selected recommendation’s `locationVersion`. See the [integration tutorial](integration-tutorial.md) for confirmation and history examples.
 

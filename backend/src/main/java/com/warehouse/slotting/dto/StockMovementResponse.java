@@ -10,6 +10,7 @@ public record StockMovementResponse(
         Long batchId,
         String batchCode,
         Long productId,
+        String productName,
         Long fromLocationId,
         String fromLocationCode,
         Long toLocationId,
@@ -26,7 +27,7 @@ public record StockMovementResponse(
         var target = movement.getToLocation();
         return new StockMovementResponse(
                 movement.getId(), movement.getWarehouse().getId(),
-                batch.getId(), batch.getBatchCode(), batch.getProduct().getId(),
+                batch.getId(), batch.getBatchCode(), batch.getProduct().getId(), batch.getProduct().getName(),
                 source == null ? null : source.getId(),
                 source == null ? null : source.getCode(),
                 target.getId(), target.getCode(),

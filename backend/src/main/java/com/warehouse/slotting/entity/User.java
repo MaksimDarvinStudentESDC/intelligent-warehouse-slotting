@@ -55,5 +55,6 @@ public class User {
     public boolean isActive() { return active; }
     public OffsetDateTime getAnonymizedAt() { return anonymizedAt; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setRole(UserRole role) { this.role = role; }
     public void setActive(boolean active) { this.active = active; }
 }

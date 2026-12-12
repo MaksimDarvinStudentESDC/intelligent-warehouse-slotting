@@ -1,12 +1,14 @@
 import type { Page } from '@playwright/test';
 export async function signIn(page: Page, path = '/', role = 'operator') {
+  const user = { id: 1, login: 'mock', fullName: 'Test User', role };
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: user }));
   await page.route('**/api/auth/login', (route) =>
     route.fulfill({
       json: {
         accessToken: 'mock-token',
         tokenType: 'Bearer',
         expiresIn: 1800,
-        user: { id: 1, login: 'mock', fullName: 'Test User', role },
+        user,
       },
     }),
   );

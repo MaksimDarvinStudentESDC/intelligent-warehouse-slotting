@@ -181,7 +181,7 @@ export default function ProductImportPage() {
               </p>
               {job.failureReason && <Alert tone="error">{job.failureReason}</Alert>}
               {job.errors.length > 0 && (
-                <div className="tablewrap">
+                <div className="tablewrap" role="region" aria-label="Import errors" tabIndex={0}>
                   <table>
                     <thead>
                       <tr>

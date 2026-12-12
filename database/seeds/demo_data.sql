@@ -26,7 +26,7 @@ BEGIN
       (v_warehouse_id, 'RCV', 'Receiving', 'receiving', NULL, NULL),
       (v_warehouse_id, 'PCK', 'Picking', 'picking', NULL, NULL),
       (v_warehouse_id, 'SHP', 'Shipping', 'shipping', NULL, NULL),
-      (v_warehouse_id, 'STO', 'Storage', 'storage', 'fast', 'middle')
+      (v_warehouse_id, 'STO', 'General Storage', 'storage', 'fast', 'middle')
     ON CONFLICT (warehouse_id, code) DO NOTHING;
 
     SELECT id INTO v_storage_zone_id
@@ -73,9 +73,9 @@ BEGIN
 
     INSERT INTO zones (warehouse_id, code, name, zone_type, tier_to_picking, tier_to_shipping)
     VALUES
-      (wid, 'DEMO-F', 'Demo Fast Picking', 'storage', 'fast', 'remaining'),
-      (wid, 'DEMO-M', 'Demo Middle', 'storage', 'middle', 'middle'),
-      (wid, 'DEMO-R', 'Demo Fast Shipping', 'storage', 'remaining', 'fast')
+      (wid, 'DEMO-F', 'Forward Picking', 'storage', 'fast', 'remaining'),
+      (wid, 'DEMO-M', 'Reserve Storage', 'storage', 'middle', 'middle'),
+      (wid, 'DEMO-R', 'Dispatch Storage', 'storage', 'remaining', 'fast')
     ON CONFLICT (warehouse_id, code) DO NOTHING;
 
     IF EXISTS (
@@ -117,17 +117,25 @@ $demo$;
 CREATE TEMP TABLE demo_context ON COMMIT DROP AS
 SELECT id AS wid FROM warehouses WHERE name='DEMO - Main Warehouse' AND kind='live';
 
-CREATE TEMP TABLE stage6_profiles (sku text PRIMARY KEY, total_picks integer, profile text) ON COMMIT DROP;
+CREATE TEMP TABLE stage6_profiles (
+    sku text PRIMARY KEY, total_picks integer, profile text, product_name text
+) ON COMMIT DROP;
 INSERT INTO stage6_profiles VALUES
- ('DEMO-AX',3000,'X'),('DEMO-AY',2800,'Y'),('DEMO-AZ',2200,'Z'),
- ('DEMO-BX',600,'X'),('DEMO-BY',500,'Y'),('DEMO-BZ',400,'Z'),
- ('DEMO-CX',200,'X'),('DEMO-CY',200,'Y'),('DEMO-CZ',100,'Z');
+    ('DEMO-AX', 3000, 'X', 'Rolled Oats - 1.25 kg Bag'),
+    ('DEMO-AY', 2800, 'Y', 'Wholegrain Fusilli - 3 x 450 g Case'),
+    ('DEMO-AZ', 2200, 'Z', 'Pancake Mix - 3 x 450 g Case'),
+    ('DEMO-BX', 600, 'X', 'Laundry Detergent Powder - 1.4 kg Carton'),
+    ('DEMO-BY', 500, 'Y', 'Red Lentils - 1.4 kg Bag'),
+    ('DEMO-BZ', 400, 'Z', 'Chocolate Drink Mix - 3 x 450 g Case'),
+    ('DEMO-CX', 200, 'X', 'Arborio Rice - 1.4 kg Bag'),
+    ('DEMO-CY', 200, 'Y', 'Couscous - 3 x 450 g Case'),
+    ('DEMO-CZ', 100, 'Z', 'Breadcrumbs - 3 x 400 g Case');
 INSERT INTO public.products (warehouse_id,sku,name,length_mm,width_mm,height_mm,unit_volume_dm3,unit_weight_kg,compat_group_id,shelf_life_days,outbound_flow,is_archived)
-SELECT (SELECT wid FROM demo_context),sku,'Stage 6 synthetic product ' || right(sku,2),200,150,100,3,1.5,NULL,180,'picking',false
+SELECT (SELECT wid FROM demo_context),sku,product_name,200,150,100,3,1.5,NULL,180,'picking',false
 FROM stage6_profiles ORDER BY sku
 ON CONFLICT (warehouse_id,sku) DO NOTHING;
 DO $$ BEGIN
- IF EXISTS (SELECT 1 FROM public.products p JOIN stage6_profiles s ON s.sku=p.sku WHERE p.warehouse_id=(SELECT wid FROM demo_context) AND (p.name IS DISTINCT FROM 'Stage 6 synthetic product ' || right(s.sku,2) OR p.is_archived OR p.length_mm<>200 OR p.width_mm<>150 OR p.height_mm<>100 OR p.unit_volume_dm3<>3 OR p.unit_weight_kg<>1.5 OR p.shelf_life_days IS DISTINCT FROM 180 OR p.outbound_flow::text<>'picking')) THEN
+ IF EXISTS (SELECT 1 FROM public.products p JOIN stage6_profiles s ON s.sku=p.sku WHERE p.warehouse_id=(SELECT wid FROM demo_context) AND (p.is_archived OR p.length_mm<>200 OR p.width_mm<>150 OR p.height_mm<>100 OR p.unit_volume_dm3<>3 OR p.unit_weight_kg<>1.5 OR p.shelf_life_days IS DISTINCT FROM 180 OR p.outbound_flow::text<>'picking')) THEN
  RAISE EXCEPTION 'Existing demo SKU has incompatible attributes'; END IF;
 END $$;
 CREATE TEMP TABLE stage6_expected ON COMMIT DROP AS
@@ -176,7 +184,8 @@ FROM public.products p
         ('DEMO-SHELF-LOW',        5),
         ('DEMO-SHELF-CRITICAL',   1)
 ) AS s(batch_code, remaining_days)
-WHERE p.sku = 'DEMO-AX'
+WHERE coalesce(current_setting('warehouse.omit_legacy_arrivals', true), 'off') <> 'on'
+  AND p.sku = 'DEMO-AX'
   AND p.warehouse_id = (SELECT wid FROM demo_context)
   AND NOT EXISTS (
     SELECT 1
@@ -209,7 +218,8 @@ SELECT
     CURRENT_DATE + 180,
     'awaiting_putaway'::batch_status
 FROM public.products p
-WHERE p.warehouse_id = (SELECT wid FROM demo_context) AND p.sku IN (SELECT sku FROM stage6_profiles)
+WHERE coalesce(current_setting('warehouse.omit_legacy_arrivals', true), 'off') <> 'on'
+  AND p.warehouse_id = (SELECT wid FROM demo_context) AND p.sku IN (SELECT sku FROM stage6_profiles)
   AND NOT EXISTS (
     SELECT 1
     FROM public.batches b
@@ -220,7 +230,7 @@ WHERE p.warehouse_id = (SELECT wid FROM demo_context) AND p.sku IN (SELECT sku F
 
 
 INSERT INTO compat_groups (warehouse_id,code,name)
-SELECT wid, g.code,g.name FROM demo_context CROSS JOIN (VALUES ('DEMO-A','Demo group A'),('DEMO-B','Demo group B')) g(code,name)
+SELECT wid, g.code,g.name FROM demo_context CROSS JOIN (VALUES ('DEMO-A','Dry Food'),('DEMO-B','Laundry Detergents')) g(code,name)
 ON CONFLICT (warehouse_id,code) DO NOTHING;
 INSERT INTO compat_conflicts (warehouse_id,group_a_id,group_b_id)
 SELECT a.warehouse_id,least(a.id,b.id),greatest(a.id,b.id) FROM compat_groups a JOIN compat_groups b USING(warehouse_id)

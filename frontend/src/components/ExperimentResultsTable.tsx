@@ -52,7 +52,7 @@ export default function ExperimentResultsTable({
           <option key={k}>{k}</option>
         ))}
       </select>
-      <div className="experiment-scroll">
+      <div className="experiment-scroll" role="region" aria-label="Scenario metrics" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -77,7 +77,12 @@ export default function ExperimentResultsTable({
         </table>
       </div>
       <h3>Checkpoint utilization (%)</h3>
-      <div className="experiment-scroll">
+      <div
+        className="experiment-scroll"
+        role="region"
+        aria-label="Checkpoint utilization"
+        tabIndex={0}
+      >
         <table>
           <thead>
             <tr>
@@ -115,7 +120,12 @@ export default function ExperimentResultsTable({
           {Object.entries(comparison.statistics).map(([type, stats]) => (
             <div key={type}>
               <h3>{type} — mean ± sample SD</h3>
-              <div className="experiment-scroll">
+              <div
+                className="experiment-scroll"
+                role="region"
+                aria-label={`${type} validation metrics`}
+                tabIndex={0}
+              >
                 <table>
                   <thead>
                     <tr>

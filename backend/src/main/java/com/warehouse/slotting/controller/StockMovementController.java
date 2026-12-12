@@ -11,6 +11,11 @@ public class StockMovementController {
     private final StockMovementService service;
     public StockMovementController(StockMovementService service) { this.service = service; }
     public record HistoryPage(java.util.List<StockMovementResponse> content, int page, int size, long totalElements, int totalPages) {}
+    @GetMapping("/filter-options")
+    public StockMovementService.FilterOptions filterOptions(@PathVariable Long warehouseId) {
+        return service.filterOptions(warehouseId);
+    }
+
     @GetMapping
     public HistoryPage history(@PathVariable Long warehouseId,
             @RequestParam(required=false) Long productId, @RequestParam(required=false) Long locationId,

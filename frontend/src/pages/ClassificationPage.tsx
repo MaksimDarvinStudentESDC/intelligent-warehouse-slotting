@@ -213,7 +213,12 @@ export default function ClassificationPage() {
               {visibleProducts.length === 0 && (
                 <p role="status">No products match these filters.</p>
               )}
-              <div className="tablewrap">
+              <div
+                className="tablewrap"
+                role="region"
+                aria-label="Product classification results"
+                tabIndex={0}
+              >
                 <table>
                   <thead>
                     <tr>

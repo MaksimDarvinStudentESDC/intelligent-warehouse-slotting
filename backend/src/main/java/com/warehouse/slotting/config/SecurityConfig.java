@@ -135,17 +135,25 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/products").hasAnyRole("PLANNER", "OPERATOR")
                         .requestMatchers("/api/warehouses/*/structure", "/api/warehouses/*/structure/**").hasRole("MANAGER")
 
+                        .requestMatchers("/api/admin/users", "/api/admin/users/**").hasRole("ADMIN")
+
                         // Product catalog
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/products"
                         ).hasRole("PLANNER")
 
+                        .requestMatchers(HttpMethod.GET, "/api/products/catalog").hasRole("PLANNER")
+                        .requestMatchers(HttpMethod.PUT, "/api/products/*").hasRole("PLANNER")
+                        .requestMatchers(HttpMethod.POST, "/api/products/*/archive").hasRole("PLANNER")
+
                         // Incoming batch registration
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/batches"
                         ).hasRole("OPERATOR")
+
+                        .requestMatchers(HttpMethod.PUT, "/api/batches/*").hasRole("OPERATOR")
 
                         // Warehouse data
                         .requestMatchers(
@@ -180,7 +188,7 @@ public class SecurityConfig {
 
                         // Placement and movement history
                         .requestMatchers(HttpMethod.POST, "/api/placements/confirm").hasRole("OPERATOR")
-                        .requestMatchers(HttpMethod.GET, "/api/warehouses/*/movements").hasAnyRole("OPERATOR", "PLANNER", "MANAGER")
+                        .requestMatchers(HttpMethod.GET, "/api/warehouses/*/movements", "/api/warehouses/*/movements/filter-options").hasAnyRole("OPERATOR", "PLANNER", "MANAGER")
 
                         .requestMatchers(HttpMethod.POST, "/api/experiments").hasAnyRole("PLANNER", "MANAGER")
                         .requestMatchers(HttpMethod.GET, "/api/experiments", "/api/experiments/**").hasAnyRole("PLANNER", "MANAGER", "BUSINESS_MANAGER")

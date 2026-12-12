@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { PackagePlus, MapPinned, ChartNoAxesCombined } from 'lucide-react';
+import { PackagePlus, MapPinned, ChartNoAxesCombined, History } from 'lucide-react';
 
 import LatestExperimentSummary from '../components/LatestExperimentSummary';
 import { useAuth } from '../context/AuthContext';
@@ -31,6 +31,14 @@ export default function HomePage() {
             <strong>View locations →</strong>
           </Link>
         )}
+        {canAccess(user.role, '/movements') && (
+          <Link className="tile" to="/movements">
+            <History />
+            <h2>Movement history</h2>
+            <p>Review stock movements and batch placements.</p>
+            <strong>View movements →</strong>
+          </Link>
+        )}
         {canAccess(user.role, '/compare') && (
           <Link className="tile" to="/compare">
             <ChartNoAxesCombined />
@@ -40,7 +48,11 @@ export default function HomePage() {
           </Link>
         )}
       </div>
-      {canAccess(user.role, '/compare') && <LatestExperimentSummary />}
+      {canAccess(user.role, '/compare') && (
+        <div className="section-spacing">
+          <LatestExperimentSummary />
+        </div>
+      )}
     </>
   );
 }

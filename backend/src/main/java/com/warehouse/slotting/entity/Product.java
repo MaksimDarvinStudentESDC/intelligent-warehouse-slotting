@@ -84,6 +84,15 @@ public class Product {
             OutboundFlow outboundFlow
     ) {
         this.warehouse = warehouse;
+        updateDetails(sku, name, lengthMm, widthMm, heightMm, unitWeightKg,
+                compatibilityGroup, shelfLifeDays, outboundFlow);
+    }
+
+    public void updateDetails(
+            String sku, String name, int lengthMm, int widthMm, int heightMm,
+            BigDecimal unitWeightKg, CompatibilityGroup compatibilityGroup,
+            Integer shelfLifeDays, OutboundFlow outboundFlow
+    ) {
         this.sku = sku;
         this.name = name;
         this.lengthMm = lengthMm;

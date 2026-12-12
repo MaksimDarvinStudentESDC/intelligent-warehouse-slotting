@@ -91,6 +91,119 @@ paths:
                 role: operator
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/admin/users:
+    get:
+      tags: [Administration]
+      summary: List user accounts
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Account list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminUser'
+        '401':
+          description: Authentication required
+        '403':
+          description: Admin role required
+    post:
+      tags: [Administration]
+      summary: Create a user account
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminCreateUser'
+      responses:
+        '201':
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '400':
+          description: Invalid account fields
+        '401':
+          description: Authentication required
+        '403':
+          description: Admin role required
+        '409':
+          description: Login already exists
+  /api/admin/users/{id}/role:
+    put:
+      tags: [Administration]
+      summary: Assign a role to an account
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role:
+                  $ref: '#/components/schemas/AdminAssignableRole'
+      responses:
+        '200':
+          description: Role assigned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '400':
+          description: Invalid role
+        '401':
+          description: Authentication required
+        '403':
+          description: Admin role required
+        '404':
+          description: Account not found
+        '409':
+          description: Admin cannot remove their own administrator role
+  /api/admin/users/{id}/deactivate:
+    post:
+      tags: [Administration]
+      summary: Deactivate a user account
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Account deactivated or already inactive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '401':
+          description: Authentication required
+        '403':
+          description: Admin role required
+        '404':
+          description: Account not found
+        '409':
+          description: Admin cannot deactivate their own account
   /api/products:
     get:
       tags:
@@ -186,6 +299,90 @@ paths:
               outboundFlow: PICKING
       operationId: createProduct
       description: 'Allowed roles: planner.'
+  /api/products/catalog:
+    get:
+      tags: [Catalog]
+      summary: List active product details
+      description: Requires PLANNER. Returns active products in the live warehouse.
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Active product details
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductDetailsResponse'
+        '401':
+          description: Authentication required
+        '403':
+          description: Access denied
+  /api/products/{productId}:
+    parameters:
+    - name: productId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    put:
+      tags: [Catalog]
+      summary: Update an active product
+      description: Requires PLANNER. Omitted nullable fields are cleared.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProductRequest'
+      responses:
+        '200':
+          description: Product updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetailsResponse'
+        '400':
+          description: Invalid product details
+        '401':
+          description: Authentication required
+        '403':
+          description: Access denied
+        '404':
+          description: Product not found
+        '409':
+          description: SKU already exists in this warehouse or product is archived
+  /api/products/{productId}/archive:
+    parameters:
+    - name: productId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    post:
+      tags: [Catalog]
+      summary: Archive a product
+      description: Requires PLANNER. Repeated requests return the archived product.
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Product archived
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetailsResponse'
+        '401':
+          description: Authentication required
+        '403':
+          description: Access denied
+        '404':
+          description: Product not found
   /api/batches:
     post:
       tags:
@@ -1323,6 +1520,45 @@ paths:
           description: Access denied.
 components:
   schemas:
+    AdminAssignableRole:
+      type: string
+      enum: [operator, planner, manager, business_manager, admin]
+    AdminCreateUser:
+      type: object
+      required: [login, fullName, password, role]
+      properties:
+        login:
+          type: string
+          minLength: 1
+          maxLength: 64
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 128
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          description: At most 72 UTF-8 bytes.
+          writeOnly: true
+        role:
+          $ref: '#/components/schemas/AdminAssignableRole'
+    AdminUser:
+      type: object
+      required: [id, login, fullName, role, active]
+      properties:
+        id:
+          type: integer
+          format: int64
+        login:
+          type: string
+        fullName:
+          type: string
+        role:
+          $ref: '#/components/schemas/AdminAssignableRole'
+        active:
+          type: boolean
     Structure:
       type: object
       properties:
@@ -1590,6 +1826,88 @@ components:
       - heightMm
       - unitWeightKg
       - outboundFlow
+    UpdateProductRequest:
+      type: object
+      properties:
+        sku:
+          type: string
+          maxLength: 64
+          example: SKU-001
+        name:
+          type: string
+          maxLength: 255
+          example: Example product
+        lengthMm:
+          type: integer
+          minimum: 1
+          example: 200
+        widthMm:
+          type: integer
+          minimum: 1
+          example: 150
+        heightMm:
+          type: integer
+          minimum: 1
+          example: 100
+        unitWeightKg:
+          type: number
+          exclusiveMinimum: true
+          maximum: 9999999.999
+          multipleOf: 0.001
+          example: 1.25
+          minimum: 0
+        compatibilityGroupId:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+          example: null
+        shelfLifeDays:
+          type: integer
+          minimum: 1
+          nullable: true
+          example: 90
+        outboundFlow:
+          type: string
+          enum:
+          - PICKING
+          - SHIPPING
+          example: PICKING
+      required:
+      - sku
+      - name
+      - lengthMm
+      - widthMm
+      - heightMm
+      - unitWeightKg
+      - outboundFlow
+    ProductDetailsResponse:
+      allOf:
+      - $ref: '#/components/schemas/ProductResponse'
+      - type: object
+        required: [warehouseId, lengthMm, widthMm, heightMm, outboundFlow, archived]
+        properties:
+          warehouseId:
+            type: integer
+            format: int64
+          lengthMm:
+            type: integer
+          widthMm:
+            type: integer
+          heightMm:
+            type: integer
+          compatibilityGroupId:
+            type: integer
+            format: int64
+            nullable: true
+          shelfLifeDays:
+            type: integer
+            nullable: true
+          outboundFlow:
+            type: string
+            enum: [PICKING, SHIPPING]
+          archived:
+            type: boolean
     ProductResponse:
       type: object
       properties:

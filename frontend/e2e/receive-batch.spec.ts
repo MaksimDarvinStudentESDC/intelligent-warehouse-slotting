@@ -1,9 +1,30 @@
 import { signIn } from './auth-helper';
 import { expect, test } from '@playwright/test';
 
-test('receives a batch and shows ranked location recommendations', async ({ page }) => {
-  let batchCreated = false;
+test('resumes an awaiting batch after reload and removes it after placement', async ({ page }) => {
+  let batchCreations = 0;
   let recommendationRequested = false;
+
+  let placementRequests = 0;
+  const batch = {
+    id: 42,
+    batchCode: 'E2E-BATCH-001',
+    quantity: 5,
+    volumeDm3: 10,
+    weightKg: 5,
+    receivingDate: '2026-11-22',
+    expiryDate: null,
+  };
+  await page.route('**/api/warehouses/1/batches', (route) =>
+    route.fulfill({
+      json: [
+        { ...batch, id: 41, batchCode: 'ALREADY-PLACED', status: 'PLACED' },
+        ...(batchCreations
+          ? [{ ...batch, status: placementRequests ? 'PLACED' : 'AWAITING_PUTAWAY' }]
+          : []),
+      ],
+    }),
+  );
 
   await page.route('**/api/batches', async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
@@ -13,20 +34,11 @@ test('receives a batch and shows ranked location recommendations', async ({ page
       batchCode: 'E2E-BATCH-001',
       quantity: 5,
     });
-    batchCreated = true;
+    batchCreations++;
     await route.fulfill({
       status: 201,
       contentType: 'application/json',
-      body: JSON.stringify({
-        id: 42,
-        batchCode: 'E2E-BATCH-001',
-        quantity: 5,
-        volumeDm3: 10,
-        weightKg: 5,
-        receivingDate: '2026-11-22',
-        expiryDate: null,
-        status: 'RECEIVED',
-      }),
+      json: { ...batch, status: 'AWAITING_PUTAWAY' },
     });
   });
 
@@ -55,7 +67,6 @@ test('receives a batch and shows ranked location recommendations', async ({ page
     });
   });
 
-  let placementRequests = 0;
   await page.route('**/api/placements/confirm', async (route) => {
     expect(route.request().method()).toBe('POST');
     expect(route.request().postDataJSON()).toEqual({
@@ -92,9 +103,22 @@ test('receives a batch and shows ranked location recommendations', async ({ page
   await expect(page.getByText(/Batch #42 registered/)).toBeVisible();
   await expect(page.getByText('ST-12')).toBeVisible();
   await expect(page.getByText('Best match')).toBeVisible();
-  expect(batchCreated).toBe(true);
+  expect(batchCreations).toBe(1);
   expect(recommendationRequested).toBe(true);
+
+  await page.reload();
+  await expect(page).toHaveURL(/\/receive$/);
+  const resume = page.getByRole('button', { name: 'Continue putaway for E2E-BATCH-001' });
+  await expect(resume).toBeVisible();
+  await expect(page.getByText('ALREADY-PLACED')).toHaveCount(0);
+  recommendationRequested = false;
+  await resume.click();
+  await expect(page.getByText('ST-12')).toBeVisible();
+  expect(recommendationRequested).toBe(true);
+  expect(batchCreations).toBe(1);
   await page.getByRole('button', { name: 'Confirm placement' }).click();
   await expect(page.getByRole('button', { name: 'Placement confirmed' })).toBeDisabled();
   expect(placementRequests).toBe(1);
+  await expect(page.getByText('No batches awaiting putaway.')).toBeVisible();
+  expect(batchCreations).toBe(1);
 });

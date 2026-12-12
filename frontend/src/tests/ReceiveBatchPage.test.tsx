@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ReceiveBatchPage from '../pages/ReceiveBatchPage';
-import { createBatch, getActiveProducts, recommend } from '../services/batchService';
+import {
+  createBatch,
+  getActiveProducts,
+  getWarehouseBatches,
+  recommend,
+  updateBatch,
+} from '../services/batchService';
 
 import { ApiError } from '../services/apiClient';
 import { confirmPlacement } from '../services/placementService';
@@ -10,8 +16,10 @@ import { confirmPlacement } from '../services/placementService';
 vi.mock('../services/placementService', () => ({ confirmPlacement: vi.fn() }));
 vi.mock('../services/batchService', () => ({
   createBatch: vi.fn(),
+  updateBatch: vi.fn(),
   recommend: vi.fn(),
   getActiveProducts: vi.fn(),
+  getWarehouseBatches: vi.fn(),
 }));
 const createBatchMock = vi.mocked(createBatch);
 const recommendMock = vi.mocked(recommend);
@@ -46,9 +54,87 @@ function submit() {
 afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(getWarehouseBatches).mockResolvedValue([]);
   vi.mocked(getActiveProducts).mockResolvedValue([{ id: 1, sku: 'SKU-1', name: 'Test product' }]);
 });
 describe('ReceiveBatchPage', () => {
+  it('shows the saved product and batch when continuing putaway', async () => {
+    vi.mocked(getWarehouseBatches).mockResolvedValue([
+      {
+        id: 42,
+        batchCode: 'PENDING-42',
+        quantity: 5,
+        volumeDm3: 10,
+        weightKg: 20,
+        receivingDate: '2026-12-01',
+        expiryDate: null,
+        productName: 'Archived product',
+        productSku: 'OLD-SKU',
+        status: 'AWAITING_PUTAWAY',
+      },
+    ]);
+    recommendMock.mockResolvedValue({
+      batchId: 42,
+      strategy: 'weighted_score',
+      feasibleCount: 0,
+      recommendations: [],
+    });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue putaway for PENDING-42' }));
+    expect(await screen.findByText('OLD-SKU — Archived product')).toBeTruthy();
+    expect(screen.getAllByText('PENDING-42')).toHaveLength(2);
+    expect(screen.queryByRole('combobox', { name: 'Product *' })).toBeNull();
+    expect(createBatchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to receiving' }));
+    expect(screen.getByRole('combobox', { name: 'Product *' })).toBeTruthy();
+  });
+  it('updates the awaiting batch and requests a fresh ranking without registering a new batch', async () => {
+    const batch = {
+      id: 42,
+      productId: 1,
+      batchCode: 'PENDING-42',
+      quantity: 5,
+      volumeDm3: 10,
+      weightKg: 20,
+      receivingDate: '2026-12-01',
+      expiryDate: null,
+      status: 'AWAITING_PUTAWAY',
+    };
+    vi.mocked(getWarehouseBatches).mockResolvedValue([batch]);
+    vi.mocked(updateBatch).mockResolvedValue({ ...batch, quantity: 7 });
+    recommendMock.mockResolvedValue({
+      batchId: 42,
+      strategy: 'weighted_score',
+      feasibleCount: 0,
+      recommendations: [],
+    });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue putaway for PENDING-42' }));
+    await screen.findByText('No suitable storage locations');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit batch' }));
+    const quantity = screen.getByRole('spinbutton', { name: 'Quantity *' }) as HTMLInputElement;
+    expect(quantity.value).toBe('5');
+    fireEvent.change(quantity, { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(recommendMock).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(updateBatch).mock.calls[0]?.[0]).toEqual({
+      batchId: 42,
+      data: {
+        productId: 1,
+        batchCode: 'PENDING-42',
+        quantity: 7,
+        receivingDate: '2026-12-01',
+        expiryDate: null,
+      },
+    });
+    expect(createBatchMock).not.toHaveBeenCalled();
+    expect(await screen.findByText('7')).toBeTruthy();
+  });
+
   it('rejects an empty form without calling the backend', async () => {
     renderPage();
     fireEvent.change(screen.getByRole('spinbutton', { name: /Quantity/i }), {
@@ -153,73 +239,72 @@ describe('ReceiveBatchPage', () => {
     await waitFor(() => expect(recommendMock).toHaveBeenCalledTimes(2));
     expect(createBatchMock).toHaveBeenCalledTimes(1);
   });
-  it('confirms the selected location with its version and prevents repeat placement', async () => {
-    createBatchMock.mockResolvedValue({ id: 42 } as Awaited<ReturnType<typeof createBatch>>);
-    recommendMock.mockResolvedValue({
-      batchId: 42,
-      strategy: 'weighted_score' as const,
-      feasibleCount: 2,
-      recommendations: [
-        {
-          rank: 1,
-          locationId: 7,
-          locationVersion: 0,
-          locationCode: 'ST-07',
-          distanceMeters: 12,
-          explanation: 'Enough capacity',
-          scoreBreakdown: null,
-        },
-        {
-          rank: 2,
-          locationId: 8,
-          locationVersion: 3,
-          locationCode: 'ST-08',
-          distanceMeters: 15,
-          explanation: 'Enough capacity',
-          scoreBreakdown: null,
-        },
-      ],
-    });
-    vi.mocked(confirmPlacement).mockResolvedValue({
-      movementId: 1,
-      batchId: 42,
-      locationId: 8,
-      locationCode: 'ST-08',
-      status: 'placed',
-      occupiedVolumeDm3: 10,
-      occupiedWeightKg: 5,
-      placedAt: '2026-11-25T19:08:34Z',
-    });
-    renderPage();
-    fillValidFields();
-    submit();
-    fireEvent.click(await screen.findByRole('radio', { name: /ST-08/ }));
-    const reason = screen.getByLabelText('Reason for choosing a different location (required)');
-    const confirmButton = screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Confirm placement',
-    });
-    expect(confirmButton.disabled).toBe(true);
-    fireEvent.change(reason, { target: { value: '   ' } });
-    expect(confirmButton.disabled).toBe(true);
-    expect(vi.mocked(confirmPlacement)).not.toHaveBeenCalled();
-    fireEvent.change(reason, { target: { value: '  Easier access  ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm placement' }));
-    const confirmed = await screen.findByRole('button', { name: 'Placement confirmed' });
-    expect((confirmed as HTMLButtonElement).disabled).toBe(true);
-    expect(vi.mocked(confirmPlacement)).toHaveBeenCalledWith(
-      {
+  it.each(['   ', '  Easier access  '])(
+    'confirms an alternative location with note %j',
+    async (note) => {
+      createBatchMock.mockResolvedValue({ id: 42 } as Awaited<ReturnType<typeof createBatch>>);
+      recommendMock.mockResolvedValue({
+        batchId: 42,
+        strategy: 'weighted_score' as const,
+        feasibleCount: 2,
+        recommendations: [
+          {
+            rank: 1,
+            locationId: 7,
+            locationVersion: 0,
+            locationCode: 'ST-07',
+            distanceMeters: 12,
+            explanation: 'Enough capacity',
+            scoreBreakdown: null,
+          },
+          {
+            rank: 2,
+            locationId: 8,
+            locationVersion: 3,
+            locationCode: 'ST-08',
+            distanceMeters: 15,
+            explanation: 'Enough capacity',
+            scoreBreakdown: null,
+          },
+        ],
+      });
+      vi.mocked(confirmPlacement).mockResolvedValue({
+        movementId: 1,
         batchId: 42,
         locationId: 8,
-        locationVersion: 3,
-        strategy: 'weighted_score',
-        recommendedLocationId: 7,
-        overrideReason: 'Easier access',
-      },
-      expect.anything(),
-    );
-    fireEvent.click(confirmed);
-    expect(vi.mocked(confirmPlacement)).toHaveBeenCalledTimes(1);
-  });
+        locationCode: 'ST-08',
+        status: 'placed',
+        occupiedVolumeDm3: 10,
+        occupiedWeightKg: 5,
+        placedAt: '2026-11-25T19:08:34Z',
+      });
+      renderPage();
+      fillValidFields();
+      submit();
+      fireEvent.click(await screen.findByRole('radio', { name: /ST-08/ }));
+      const reason = screen.getByLabelText('Reason for choosing a different location (optional)');
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Confirm placement' }).disabled,
+      ).toBe(false);
+      fireEvent.change(reason, { target: { value: note } });
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm placement' }));
+      const confirmed = await screen.findByRole('button', { name: 'Placement confirmed' });
+      expect((confirmed as HTMLButtonElement).disabled).toBe(true);
+      expect(vi.mocked(confirmPlacement)).toHaveBeenCalledWith(
+        {
+          batchId: 42,
+          locationId: 8,
+          locationVersion: 3,
+          strategy: 'weighted_score',
+          recommendedLocationId: 7,
+          ...(note.trim() ? { overrideReason: note.trim() } : {}),
+        },
+        expect.anything(),
+      );
+      fireEvent.click(confirmed);
+      expect(vi.mocked(confirmPlacement)).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('invalidates cached locations after successful placement', async () => {
     createBatchMock.mockResolvedValue({ id: 42 } as Awaited<ReturnType<typeof createBatch>>);
@@ -266,7 +351,7 @@ describe('ReceiveBatchPage', () => {
     fillValidFields();
     submit();
     fireEvent.click(await screen.findByRole('radio', { name: /ST-08/ }));
-    fireEvent.change(screen.getByLabelText('Reason for choosing a different location (required)'), {
+    fireEvent.change(screen.getByLabelText('Reason for choosing a different location (optional)'), {
       target: { value: '  Easier access  ' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm placement' }));
@@ -312,7 +397,7 @@ describe('ReceiveBatchPage', () => {
     fillValidFields();
     submit();
     fireEvent.click(await screen.findByRole('radio', { name: /ST-08/ }));
-    fireEvent.change(screen.getByLabelText('Reason for choosing a different location (required)'), {
+    fireEvent.change(screen.getByLabelText('Reason for choosing a different location (optional)'), {
       target: { value: '  Easier access  ' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm placement' }));

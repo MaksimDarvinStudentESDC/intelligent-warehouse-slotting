@@ -112,6 +112,15 @@
 .ui-alert strong {
   display: block;
 }
+.section-spacing {
+  margin-block: 1.25rem;
+}
+.action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
 .ui-spinner {
   display: inline-flex;
   align-items: center;

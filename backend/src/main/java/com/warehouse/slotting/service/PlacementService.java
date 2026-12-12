@@ -86,20 +86,15 @@ public class PlacementService {
                 && !Objects.equals(request.recommendedLocationId(), bestLocationId)) {
             throw conflict("STALE_RECOMMENDATION");
         }
-        String overrideReason = null;
-        if (!Objects.equals(bestLocationId, location.getId())) {
-            if (request.overrideReason() == null || request.overrideReason().isBlank()) {
-                throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT,
-                        "Enter a reason for placing the batch in a different location.");
-            }
-            overrideReason = request.overrideReason().strip();
-        }
+        boolean override = !Objects.equals(bestLocationId, location.getId());
+        String overrideReason = override && request.overrideReason() != null && !request.overrideReason().isBlank()
+                ? request.overrideReason().strip() : null;
         var now = OffsetDateTime.now(clock.withZone(ZoneOffset.UTC)).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         location.occupy(batch.getVolumeDm3(), batch.getWeightKg());
         batch.placeAt(location, now);
         // Flush managed entity updates before inserting the movement audit record.
         locations.flush();
-        var movement = movements.saveAndFlush(StockMovement.putaway(batch, location, operatorId, now, overrideReason));
+        var movement = movements.saveAndFlush(StockMovement.putaway(batch, location, operatorId, now, override, overrideReason));
         return new PlacementResponse(movement.getId(), batch.getId(), location.getId(),
                 location.getCode(), "placed", location.getOccupiedVolumeDm3(),
                 location.getOccupiedWeightKg(), now);

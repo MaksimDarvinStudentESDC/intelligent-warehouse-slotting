@@ -27,7 +27,18 @@ public class Batch {
  @Column(name="created_at",insertable=false,updatable=false) private OffsetDateTime createdAt;
  protected Batch() {}
  public Batch(Product product,String batchCode,int quantity,LocalDate receivingDate,LocalDate expiryDate){
-  this.product=product;this.warehouse=product.getWarehouse();this.batchCode=batchCode;this.quantity=quantity;this.receivingDate=receivingDate;this.expiryDate=expiryDate;
+  this.warehouse=product.getWarehouse();
+  updateDetails(product, batchCode, quantity, receivingDate, expiryDate);
+ }
+ public void updateDetails(Product product, String batchCode, int quantity, LocalDate receivingDate, LocalDate expiryDate) {
+  boolean recalculate = this.product == null || !java.util.Objects.equals(this.product.getId(), product.getId())
+          || this.quantity != quantity;
+  this.product = product;
+  this.batchCode = batchCode;
+  this.quantity = quantity;
+  this.receivingDate = receivingDate;
+  this.expiryDate = expiryDate;
+  if (!recalculate) return;
   this.volumeDm3=product.getUnitVolumeDm3().multiply(BigDecimal.valueOf(quantity)).setScale(3,java.math.RoundingMode.HALF_UP);
   this.weightKg=product.getUnitWeightKg().multiply(BigDecimal.valueOf(quantity)).setScale(3,java.math.RoundingMode.HALF_UP);
  }

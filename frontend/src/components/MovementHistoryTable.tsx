@@ -19,7 +19,7 @@ export default function MovementHistoryTable({
               'Movement ID',
               'Batch ID',
               'Batch code',
-              'Product ID',
+              'Product',
               'Type',
               'From',
               'To',
@@ -39,14 +39,14 @@ export default function MovementHistoryTable({
               <td>#{m.id}</td>
               <td>#{m.batchId}</td>
               <td>{m.batchCode}</td>
-              <td>{m.productId}</td>
+              <td>{m.productName ?? `Product #${m.productId}`}</td>
               <td>{m.movementType.charAt(0).toUpperCase() + m.movementType.slice(1)}</td>
               <td>{m.fromLocationCode ?? '—'}</td>
               <td>
                 <strong>{m.toLocationCode}</strong>
               </td>
               <td style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
-                {m.overrideReason ?? '—'}
+                {m.overrideReason ?? (m.isOverride ? 'No reason provided' : '—')}
               </td>
               <td>{m.performedBy}</td>
               <td>

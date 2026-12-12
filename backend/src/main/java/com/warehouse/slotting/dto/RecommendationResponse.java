@@ -7,4 +7,5 @@ public record RecommendationResponse(
         String strategy,
         int feasibleCount,
         List<RecommendationItemResponse> recommendations
-) {}
+) {
+}

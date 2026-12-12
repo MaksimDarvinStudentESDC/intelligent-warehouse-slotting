@@ -2,7 +2,7 @@
 
 ## Scope
 
-This document describes the implemented authentication and authorization foundation for the Intelligent Warehouse Slotting Optimization System (API v0.1.0). It supports BA US8.1 and US8.2 and contributes to NFR4. Account administration (US8.3) is not implemented. See [RBAC](rbac.md) for the current permission matrix and [API documentation](../api/README.md) for integration instructions.
+This document describes the implemented authentication and authorization foundation for the Intelligent Warehouse Slotting Optimization System (API v0.1.0). It supports BA US8.1 and US8.2 and contributes to NFR4. Account administration (US8.3) is restricted to Admin and supports account creation, role assignment and deactivation. See [RBAC](rbac.md) for the current permission matrix and [API documentation](../api/README.md) for integration instructions.
 
 ## Components and trust boundaries
 

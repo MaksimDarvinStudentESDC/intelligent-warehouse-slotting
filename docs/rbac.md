@@ -12,7 +12,7 @@ This document records the implemented access policy for API v0.1.0, supporting B
 | `planner` | `ROLE_PLANNER` | Product catalog creation, classification and planning |
 | `manager` | `ROLE_MANAGER` | Warehouse monitoring, storage configuration and experiments |
 | `business_manager` | `ROLE_BUSINESS_MANAGER` | Reads comparative experiments |
-| `admin` | `ROLE_ADMIN` | Account administration (planned) |
+| `admin` | `ROLE_ADMIN` | Account administration |
 
 Each account has one role. No role hierarchy or automatic administrator override is configured. The picker is a warehouse stakeholder, not a separate implemented account role.
 
@@ -24,8 +24,15 @@ Allow means the security layer permits the request; business validation may stil
 |---|---|---|---|---|---|
 | `POST /api/auth/login` | Public | Public | Public | Public | Public |
 | `GET /api/auth/me` | Allow | Allow | Allow | Allow | Allow |
+| `GET /api/admin/users` | Deny | Deny | Deny | Deny | Allow |
+| `POST /api/admin/users` | Deny | Deny | Deny | Deny | Allow |
+| `PUT /api/admin/users/{id}/role` | Deny | Deny | Deny | Deny | Allow |
+| `POST /api/admin/users/{id}/deactivate` | Deny | Deny | Deny | Deny | Allow |
 | `GET /api/products` | Allow | Allow | Deny | Deny | Deny |
 | `POST /api/products` | Deny | Allow | Deny | Deny | Deny |
+| `GET /api/products/catalog` | Deny | Allow | Deny | Deny | Deny |
+| `PUT /api/products/{productId}` | Deny | Allow | Deny | Deny | Deny |
+| `POST /api/products/{productId}/archive` | Deny | Allow | Deny | Deny | Deny |
 | `POST /api/batches` | Allow | Deny | Deny | Deny | Deny |
 | `GET /api/warehouses/{warehouseId}/batches` | Allow | Allow | Allow | Deny | Deny |
 | `GET /api/warehouses/{warehouseId}/locations` | Allow | Allow | Allow | Deny | Deny |
@@ -50,6 +57,7 @@ Swagger UI (`/swagger-ui.html`, `/swagger-ui/**`), `/v3/api-docs/**` and `/opena
 | Route | Operator | Planner | Manager | Business Manager | Admin | Status |
 |---|---|---|---|---|---|---|
 | `/` Home | Allow | Allow | Allow | Allow | Allow | Implemented |
+| `/users` Users | Deny | Deny | Deny | Deny | Allow | Account creation, role assignment and deactivation |
 | `/receive` Receive batch | Allow | Deny | Deny | Deny | Deny | Registration, recommendations and confirmation |
 | `/locations` Locations | Allow | Allow | Allow | Deny | Deny | Occupancy for all three roles. Storage edits for Manager |
 | `/violations` Constraint violations | Deny | Deny | Allow | Deny | Deny | Report filters and history |

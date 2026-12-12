@@ -23,13 +23,14 @@ import org.junit.jupiter.params.provider.Arguments;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-@WebMvcTest(controllers={AuthController.class,CatalogController.class,LocationController.class,ClassificationController.class,HardConstraintsController.class,RecommendationController.class,PlacementController.class,StockMovementController.class})
+@WebMvcTest(controllers={AuthController.class,UserAdministrationController.class,CatalogController.class,LocationController.class,ClassificationController.class,HardConstraintsController.class,RecommendationController.class,PlacementController.class,StockMovementController.class})
 @Import({SecurityConfig.class, CustomUserDetailsService.class})
 class SecurityIntegrationTest {
     @Autowired MockMvc mvc;
     @MockitoBean UserRepository users;
     @MockitoBean JwtDecoder decoder;
     @MockitoBean AuthService auth;
+    @MockitoBean UserAdministrationService userAdministration;
     @MockitoBean CatalogService catalog;
     @MockitoBean LocationService locations;
     @MockitoBean ClassificationService classification;
@@ -41,8 +42,8 @@ class SecurityIntegrationTest {
     static Stream<Arguments> matrix() {
         var warehouse=Set.of(UserRole.operator,UserRole.manager,UserRole.planner);
         var op=Set.of(UserRole.operator); var pl=Set.of(UserRole.planner);
-        var endpoints=List.of(new Endpoint("POST","/api/products",pl),new Endpoint("POST","/api/batches",op),new Endpoint("GET","/api/warehouses/1/batches",warehouse),new Endpoint("GET","/api/warehouses/1/locations",warehouse),new Endpoint("GET","/api/constraints/batches/1/locations/1",op),new Endpoint("GET","/api/recommendations/batches/1",op),new Endpoint("POST","/api/classifications/run",pl),new Endpoint("GET","/api/auth/me",EnumSet.allOf(UserRole.class)),new Endpoint("POST","/api/placements/confirm",op),new Endpoint("GET","/api/warehouses/1/movements",warehouse),new Endpoint("GET","/api/rbac-test-unknown",Set.of()));
-        return Arrays.stream(UserRole.values()).flatMap(role->endpoints.stream().map(e->Arguments.of(role,e.method(),e.path(),e.allowed().contains(role)?(e.method().equals("POST")?400:200):403)));
+        var endpoints=List.of(new Endpoint("POST","/api/products",pl),new Endpoint("GET","/api/products/catalog",pl),new Endpoint("PUT","/api/products/1",pl),new Endpoint("POST","/api/products/1/archive",pl),new Endpoint("POST","/api/batches",op),new Endpoint("GET","/api/warehouses/1/batches",warehouse),new Endpoint("GET","/api/warehouses/1/locations",warehouse),new Endpoint("GET","/api/constraints/batches/1/locations/1",op),new Endpoint("GET","/api/recommendations/batches/1",op),new Endpoint("POST","/api/classifications/run",pl),new Endpoint("GET","/api/auth/me",EnumSet.allOf(UserRole.class)),new Endpoint("POST","/api/placements/confirm",op),new Endpoint("GET","/api/warehouses/1/movements",warehouse),new Endpoint("GET","/api/rbac-test-unknown",Set.of()));
+        return Arrays.stream(UserRole.values()).flatMap(role->endpoints.stream().map(e->Arguments.of(role,e.method(),e.path(),e.allowed().contains(role)?(e.method().equals("PUT") || (e.method().equals("POST") && !e.path().endsWith("/archive")) ? 400 : 200):403)));
     }
     private void account(UserRole role,boolean active) {
         var user=new User("test","Test","hash",role); user.setActive(active);
@@ -55,10 +56,61 @@ class SecurityIntegrationTest {
         when(auth.getCurrentUser(1L)).thenReturn(new UserResponse(1L,"test","Test",role));
         when(recommendations.recommend(1L,null,"nearest_feasible")).thenReturn(new com.warehouse.slotting.dto.RecommendationResponse(1L,"nearest_feasible",0,List.of()));
         var request=request(HttpMethod.valueOf(method),path).header("Authorization","Bearer test-token");
-        if (method.equals("POST")) {
+        if (method.equals("POST") || method.equals("PUT")) {
             request.contentType("application/json").content("[]");
         }
         mvc.perform(request).andExpect(status().is(expected));
+    }
+    @Test
+    void plannerCanUpdateAndArchiveProduct() throws Exception {
+        account(UserRole.planner, true);
+        when(catalog.updateProduct(eq(1L), any())).thenReturn(productDetails(false));
+        when(catalog.archiveProduct(1L)).thenReturn(productDetails(true));
+        mvc.perform(put("/api/products/1").header("Authorization", "Bearer test-token")
+                .contentType("application/json").content("""
+                        {"sku":"UPDATED","name":"Edited product","lengthMm":100,"widthMm":100,
+                         "heightMm":100,"unitWeightKg":1,"outboundFlow":"PICKING"}
+                        """))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.sku").value("UPDATED"))
+                .andExpect(jsonPath("$.archived").value(false));
+        mvc.perform(post("/api/products/1/archive").header("Authorization", "Bearer test-token"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.archived").value(true));
+    }
+
+    private static com.warehouse.slotting.dto.ProductDetailsResponse productDetails(boolean archived) {
+        return new com.warehouse.slotting.dto.ProductDetailsResponse(1L, 1L, "UPDATED", "Edited product",
+                100, 100, 100, java.math.BigDecimal.ONE, java.math.BigDecimal.ONE,
+                null, null, OutboundFlow.PICKING, archived);
+    }
+    @Test
+    void adminCanListAccountsAndNonAdminCannotManageThem() throws Exception {
+        account(UserRole.admin, true);
+        when(userAdministration.list()).thenReturn(List.of(
+                new AdminUserResponse(1L, "admin", "Admin", UserRole.admin, true)));
+        mvc.perform(get("/api/admin/users").header("Authorization", "Bearer test-token"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].active").value(true))
+                .andExpect(jsonPath("$[0].passwordHash").doesNotExist());
+        account(UserRole.operator, true);
+        mvc.perform(get("/api/admin/users").header("Authorization", "Bearer test-token"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/admin/users").header("Authorization", "Bearer test-token"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/admin/users/1/role").header("Authorization", "Bearer test-token"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/admin/users/1/deactivate").header("Authorization", "Bearer test-token"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void invalidAccountCreationDoesNotExposeSubmittedPassword() throws Exception {
+        account(UserRole.admin, true);
+        mvc.perform(post("/api/admin/users").header("Authorization", "Bearer test-token")
+                .contentType("application/json").content("""
+                        {"login":"new-user","fullName":"New User","password":"secret7","role":"operator"}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("secret7"))));
+        verifyNoInteractions(userAdministration);
     }
     @Test void noToken() throws Exception { mvc.perform(get("/api/warehouses/1/locations")).andExpect(status().isUnauthorized()); }
     @Test void invalidToken() throws Exception { when(decoder.decode("bad")).thenThrow(new BadJwtException("invalid")); mvc.perform(get("/api/auth/me").header("Authorization","Bearer bad")).andExpect(status().isUnauthorized()); }

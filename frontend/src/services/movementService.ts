@@ -1,6 +1,13 @@
 import { api } from './apiClient';
 import type { MovementHistoryPageResponse } from '../types/api';
 
+type FilterOption = { id: number; label: string };
+export const getMovementFilterOptions = (warehouseId: number, signal: AbortSignal) =>
+  api<{ products: FilterOption[]; locations: FilterOption[] }>(
+    `/warehouses/${warehouseId}/movements/filter-options`,
+    { signal },
+  );
+
 export type MovementFilters = {
   productId?: number;
   locationId?: number;

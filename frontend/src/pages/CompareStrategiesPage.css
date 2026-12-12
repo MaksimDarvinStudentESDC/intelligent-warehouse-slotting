@@ -9,11 +9,9 @@
   gap: 1rem;
 }
 .experiment-page .experiment-scroll {
-  overflow-x: auto;
   margin: 1rem 0;
 }
 .experiment-page table {
-  border-collapse: collapse;
   width: 100%;
   font-size: 0.9rem;
 }
