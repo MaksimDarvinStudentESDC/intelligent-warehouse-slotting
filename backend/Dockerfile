@@ -8,11 +8,16 @@ RUN mvn -B -ntp -Dmaven.test.skip=true package && cp target/*.jar /workspace/app
 FROM build AS baseline
 CMD ["java", "-jar", "/workspace/app.jar"]
 
-FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a AS runtime
+FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a AS runtime-base
 RUN apt-get update && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY --from=build /workspace/app.jar .
 USER 10001:10001
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+
+FROM runtime-base AS ci-runtime
+COPY --from=ci_artifact /app.jar /app/app.jar
+
+FROM runtime-base AS runtime
+COPY --from=build /workspace/app.jar /app/app.jar
