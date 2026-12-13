@@ -54,16 +54,13 @@ class PlacementServiceTest {
         order.verify(movements).saveAndFlush(captor.capture());
         assertEquals(2L,captor.getValue().getPerformedBy()); assertEquals(MovementType.PUTAWAY,captor.getValue().getMovementType());
     }
-    @Test void alternativeWithoutReasonIsRecordedAsOverride() {
+    @Test void alternativeRequiresNonBlankReason() {
         rankFirst(5L, "weighted_score");
         when(constraints.check(1L, 6L)).thenReturn(new ConstraintCheckResponse(1L, 6L, "ST-06", true, List.of()));
-        when(movements.saveAndFlush(any(StockMovement.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        service.confirm(new PlacementRequest(1L, 6L, 0L, "weighted_score", 5L, null), 2L);
-        var captor = org.mockito.ArgumentCaptor.forClass(StockMovement.class);
-        verify(movements).saveAndFlush(captor.capture());
-        var history = StockMovementResponse.from(captor.getValue());
-        assertTrue(history.isOverride());
-        assertNull(history.overrideReason());
+        for (String reason : Arrays.asList(null, "", " \t ")) {
+            rejected(new PlacementRequest(1L, 6L, 0L, "weighted_score", 5L, reason), 2L,
+                    UseCaseException.Kind.INVALID_INPUT, "Enter a reason for placing the batch in a different location.");
+        }
     }
 
     @Test void alternativeRecordsTrimmedReasonInMovementAndHistoryDto() {

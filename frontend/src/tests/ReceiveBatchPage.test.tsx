@@ -303,72 +303,74 @@ describe('ReceiveBatchPage', () => {
     await waitFor(() => expect(recommendMock).toHaveBeenCalledTimes(2));
     expect(createBatchMock).toHaveBeenCalledTimes(1);
   });
-  it.each(['   ', '  Easier access  '])(
-    'confirms an alternative location with note %j',
-    async (note) => {
-      createBatchMock.mockResolvedValue({ id: 42 } as Awaited<ReturnType<typeof createBatch>>);
-      recommendMock.mockResolvedValue({
-        batchId: 42,
-        strategy: 'weighted_score' as const,
-        feasibleCount: 2,
-        recommendations: [
-          {
-            rank: 1,
-            locationId: 7,
-            locationVersion: 0,
-            locationCode: 'ST-07',
-            distanceMeters: 12,
-            explanation: 'Enough capacity',
-            scoreBreakdown: null,
-          },
-          {
-            rank: 2,
-            locationId: 8,
-            locationVersion: 3,
-            locationCode: 'ST-08',
-            distanceMeters: 15,
-            explanation: 'Enough capacity',
-            scoreBreakdown: null,
-          },
-        ],
-      });
-      vi.mocked(confirmPlacement).mockResolvedValue({
-        movementId: 1,
-        batchId: 42,
-        locationId: 8,
-        locationCode: 'ST-08',
-        status: 'placed',
-        occupiedVolumeDm3: 10,
-        occupiedWeightKg: 5,
-        placedAt: '2026-11-25T19:08:34Z',
-      });
-      renderPage();
-      fillValidFields();
-      submit();
-      fireEvent.click(await screen.findByRole('radio', { name: /ST-08/ }));
-      const reason = screen.getByLabelText('Reason for choosing a different location (optional)');
-      expect(
-        screen.getByRole<HTMLButtonElement>('button', { name: 'Confirm placement' }).disabled,
-      ).toBe(false);
-      fireEvent.change(reason, { target: { value: note } });
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm placement' }));
-      const confirmed = await screen.findByRole('button', { name: 'Placement confirmed' });
-      expect((confirmed as HTMLButtonElement).disabled).toBe(true);
-      expect(vi.mocked(confirmPlacement)).toHaveBeenCalledWith(
+  it('requires a non-blank reason to confirm an alternative location', async () => {
+    createBatchMock.mockResolvedValue({ id: 42 } as Awaited<ReturnType<typeof createBatch>>);
+    recommendMock.mockResolvedValue({
+      batchId: 42,
+      strategy: 'weighted_score' as const,
+      feasibleCount: 2,
+      recommendations: [
         {
-          batchId: 42,
+          rank: 1,
+          locationId: 7,
+          locationVersion: 0,
+          locationCode: 'ST-07',
+          distanceMeters: 12,
+          explanation: 'Enough capacity',
+          scoreBreakdown: null,
+        },
+        {
+          rank: 2,
           locationId: 8,
           locationVersion: 3,
-          strategy: 'weighted_score',
-          recommendedLocationId: 7,
-          ...(note.trim() ? { overrideReason: note.trim() } : {}),
+          locationCode: 'ST-08',
+          distanceMeters: 15,
+          explanation: 'Enough capacity',
+          scoreBreakdown: null,
         },
-        expect.anything(),
-      );
-      fireEvent.click(confirmed);
-      expect(vi.mocked(confirmPlacement)).toHaveBeenCalledTimes(1);
-    },
-  );
+      ],
+    });
+    vi.mocked(confirmPlacement).mockResolvedValue({
+      movementId: 1,
+      batchId: 42,
+      locationId: 8,
+      locationCode: 'ST-08',
+      status: 'placed',
+      occupiedVolumeDm3: 10,
+      occupiedWeightKg: 5,
+      placedAt: '2026-11-25T19:08:34Z',
+    });
+    renderPage();
+    fillValidFields();
+    submit();
+    fireEvent.click(await screen.findByRole('radio', { name: /ST-08/ }));
+    const reason = screen.getByLabelText('Reason for choosing a different location (required)');
+    const confirmButton = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Confirm placement',
+    });
+    expect(confirmButton.disabled).toBe(true);
+    fireEvent.change(reason, { target: { value: '   ' } });
+    expect(confirmButton.disabled).toBe(true);
+    expect(confirmPlacement).not.toHaveBeenCalled();
+    fireEvent.change(reason, { target: { value: '  Easier access  ' } });
+    expect(confirmButton.disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm placement' }));
+    const confirmed = await screen.findByRole('button', { name: 'Placement confirmed' });
+    expect((confirmed as HTMLButtonElement).disabled).toBe(true);
+    expect(vi.mocked(confirmPlacement)).toHaveBeenCalledWith(
+      {
+        batchId: 42,
+        locationId: 8,
+        locationVersion: 3,
+        strategy: 'weighted_score',
+        recommendedLocationId: 7,
+        overrideReason: 'Easier access',
+      },
+      expect.anything(),
+    );
+    fireEvent.click(confirmed);
+    expect(vi.mocked(confirmPlacement)).toHaveBeenCalledTimes(1);
+  });
 
   it('invalidates cached locations after successful placement', async () => {
     createBatchMock.mockResolvedValue({ id: 42 } as Awaited<ReturnType<typeof createBatch>>);
@@ -415,7 +417,7 @@ describe('ReceiveBatchPage', () => {
     fillValidFields();
     submit();
     fireEvent.click(await screen.findByRole('radio', { name: /ST-08/ }));
-    fireEvent.change(screen.getByLabelText('Reason for choosing a different location (optional)'), {
+    fireEvent.change(screen.getByLabelText('Reason for choosing a different location (required)'), {
       target: { value: '  Easier access  ' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm placement' }));
@@ -461,7 +463,7 @@ describe('ReceiveBatchPage', () => {
     fillValidFields();
     submit();
     fireEvent.click(await screen.findByRole('radio', { name: /ST-08/ }));
-    fireEvent.change(screen.getByLabelText('Reason for choosing a different location (optional)'), {
+    fireEvent.change(screen.getByLabelText('Reason for choosing a different location (required)'), {
       target: { value: '  Easier access  ' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm placement' }));

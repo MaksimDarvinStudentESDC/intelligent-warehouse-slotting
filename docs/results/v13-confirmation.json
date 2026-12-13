@@ -1,0 +1,14 @@
+{
+  "selected": "W6",
+  "b2_lower_than_w1": {
+    "S1": true,
+    "S2": true,
+    "S3": true
+  },
+  "passes": {
+    "S1": true,
+    "S2": true,
+    "S3": true
+  },
+  "meets_kpi1b_final_target": true
+}

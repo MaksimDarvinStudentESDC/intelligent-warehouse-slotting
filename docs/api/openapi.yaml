@@ -880,8 +880,8 @@ paths:
       operationId: confirmPlacement
       description: >-
         Operator only. Locks the batch and location, checks the location version and revalidates hard constraints.
-        Rechecks the first-ranked location for the specified strategy. A different target is recorded as an
-        override in movement history, with a reason if supplied.
+        Rechecks the first-ranked location for the specified strategy. A different target requires a non-blank
+        override reason, which is recorded in movement history.
       requestBody:
         required: true
         content:
@@ -2398,7 +2398,7 @@ components:
         overrideReason:
           type: string
           maxLength: 500
-          description: Optional note when the target differs from the first-ranked location.
+          description: Required when the target differs from the first-ranked location.
         forecastDays:
           type: integer
           minimum: 1

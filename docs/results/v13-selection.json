@@ -1,0 +1,70 @@
+{
+  "best": "W6",
+  "selected": "W6",
+  "candidates": {
+    "W0": {
+      "mean_kpi1b_final": 33.17906779438917,
+      "passes": {
+        "S1": true,
+        "S2": true,
+        "S3": false
+      }
+    },
+    "W1": {
+      "mean_kpi1b_final": 33.74588863103761,
+      "passes": {
+        "S1": true,
+        "S2": true,
+        "S3": true
+      }
+    },
+    "W2": {
+      "mean_kpi1b_final": 30.57741904590051,
+      "passes": {
+        "S1": false,
+        "S2": false,
+        "S3": false
+      }
+    },
+    "W3": {
+      "mean_kpi1b_final": 32.971831811026426,
+      "passes": {
+        "S1": true,
+        "S2": true,
+        "S3": false
+      }
+    },
+    "W4": {
+      "mean_kpi1b_final": 32.91859281428526,
+      "passes": {
+        "S1": false,
+        "S2": false,
+        "S3": false
+      }
+    },
+    "W5": {
+      "mean_kpi1b_final": 32.5531146932617,
+      "passes": {
+        "S1": false,
+        "S2": false,
+        "S3": false
+      }
+    },
+    "W6": {
+      "mean_kpi1b_final": 33.12250003423142,
+      "passes": {
+        "S1": true,
+        "S2": true,
+        "S3": true
+      }
+    },
+    "W7": {
+      "mean_kpi1b_final": 33.31175701696229,
+      "passes": {
+        "S1": false,
+        "S2": false,
+        "S3": false
+      }
+    }
+  }
+}

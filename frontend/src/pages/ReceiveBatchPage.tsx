@@ -335,9 +335,12 @@ export default function ReceiveBatchPage() {
     requestAnimationFrame(() => setFocus('productId'));
   }
 
+  const reasonMissing = isAlternative && !overrideReason.trim();
+
   async function confirm() {
     if (
       editing ||
+      reasonMissing ||
       !result ||
       !selected ||
       pending ||
@@ -356,9 +359,7 @@ export default function ReceiveBatchPage() {
         strategy: result.strategy,
         ...(forecastDays === undefined ? {} : { forecastDays }),
         recommendedLocationId,
-        ...(isAlternative && overrideReason.trim()
-          ? { overrideReason: overrideReason.trim() }
-          : {}),
+        ...(isAlternative ? { overrideReason: overrideReason.trim() } : {}),
       });
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
@@ -672,13 +673,14 @@ export default function ReceiveBatchPage() {
                   {isAlternative && !placed && (
                     <div className="ui-field">
                       <label className="ui-label" htmlFor="placement-override-reason">
-                        Reason for choosing a different location (optional)
+                        Reason for choosing a different location (required)
                       </label>
                       <textarea
                         className="ui-input"
                         id="placement-override-reason"
                         rows={3}
                         maxLength={500}
+                        required
                         value={overrideReason}
                         disabled={editing || placementMutation.isPending || blockedByConflict}
                         onChange={(event) => setOverrideReason(event.target.value)}
@@ -697,7 +699,14 @@ export default function ReceiveBatchPage() {
                   <Button
                     type="button"
                     loading={placementMutation.isPending}
-                    disabled={editing || !selected || pending || placed || blockedByConflict}
+                    disabled={
+                      editing ||
+                      !selected ||
+                      reasonMissing ||
+                      pending ||
+                      placed ||
+                      blockedByConflict
+                    }
                     onClick={() => void confirm()}
                   >
                     {placed ? 'Placement confirmed' : 'Confirm placement'}

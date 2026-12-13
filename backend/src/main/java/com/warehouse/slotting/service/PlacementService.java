@@ -87,8 +87,14 @@ public class PlacementService {
             throw conflict("STALE_RECOMMENDATION");
         }
         boolean override = !Objects.equals(bestLocationId, location.getId());
-        String overrideReason = override && request.overrideReason() != null && !request.overrideReason().isBlank()
-                ? request.overrideReason().strip() : null;
+        String overrideReason = null;
+        if (override) {
+            if (request.overrideReason() == null || request.overrideReason().isBlank()) {
+                throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT,
+                        "Enter a reason for placing the batch in a different location.");
+            }
+            overrideReason = request.overrideReason().strip();
+        }
         var now = OffsetDateTime.now(clock.withZone(ZoneOffset.UTC)).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         location.occupy(batch.getVolumeDm3(), batch.getWeightKg());
         batch.placeAt(location, now);
