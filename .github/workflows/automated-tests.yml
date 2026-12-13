@@ -190,60 +190,47 @@ jobs:
             --tag "$image" "$BUILD_CONTEXT"
           docker push "$image"
 
-  deploy-ec2:
-    name: Deploy to AWS EC2
+  publish-deployment-tag:
+    name: Publish CodePipeline deployment tag
     needs: publish-images
-    if: vars.WAREHOUSE_AUTO_DEPLOY == 'true'
+    if: vars.WAREHOUSE_CODEPIPELINE_RELEASES == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 18
     permissions:
-      contents: read
-      id-token: write
-    environment: warehouse-demo
+      contents: write
     concurrency:
-      group: warehouse-demo-ec2
+      group: warehouse-codepipeline-release
       cancel-in-progress: false
-    env:
-      EC2_INSTANCE_ID: ${{ vars.WAREHOUSE_EC2_INSTANCE_ID }}
     steps:
       - uses: actions/checkout@v4
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ vars.WAREHOUSE_AWS_ROLE_ARN }}
-          aws-region: eu-north-1
-      - name: Deploy and wait for Systems Manager
+      - name: Publish deployment bundle after CI and image publication
         run: |
           set -euo pipefail
-          [[ "$EC2_INSTANCE_ID" =~ ^i-[0-9a-f]{17}$ ]]
           read -r branch_commit _ < <(git ls-remote --exit-code origin "$GITHUB_REF")
           if [[ "$branch_commit" != "$GITHUB_SHA" ]]; then
-            echo "A newer commit is already on the deployment branch. Skipping this release."
+            echo "A newer commit is on the deployment branch. Skipping this release."
             exit 0
           fi
-          script=$(base64 -w0 scripts/deploy-ec2.sh)
-          compose=$(base64 -w0 docker-compose.yml)
-          command="printf '%s' '$script' | base64 -d | bash -s -- '$GITHUB_SHA' 'ghcr.io/${GITHUB_REPOSITORY,,}' '$compose'"
-          command_id=$(aws ssm send-command --instance-ids "$EC2_INSTANCE_ID" \
-            --document-name AWS-RunShellScript \
-            --parameters "$(jq -cn --arg cmd "$command" '{commands:[$cmd],executionTimeout:["900"]}')" \
-            --query Command.CommandId --output text)
 
-          for attempt in {1..95}; do
-            if result=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$EC2_INSTANCE_ID" --output json 2>&1); then
-              status=$(jq -r '.Status' <<< "$result")
-              case "$status" in
-                Pending|InProgress|Delayed|Cancelling) ;;
-                *)
-                  jq -r '.StandardOutputContent, .StandardErrorContent' <<< "$result"
-                  [[ "$status" == Success ]]
-                  exit $?
-                  ;;
-              esac
-            elif [[ "$result" != *InvocationDoesNotExist* ]]; then
-              printf '%s\n' "$result" >&2
-              exit 1
-            fi
-            sleep 10
-          done
-          echo "Timed out waiting for Systems Manager command $command_id" >&2
-          exit 1
+          tag_ref="refs/tags/warehouse-demo-$GITHUB_SHA"
+          if [[ -n $(git ls-remote origin "$tag_ref") ]]; then
+            echo "Deployment tag already exists."
+            exit 0
+          fi
+
+          bundle=$(mktemp -d)
+          trap 'rm -rf "$bundle"' EXIT
+          mkdir -p "$bundle/scripts" "$bundle/deploy"
+          install -m 755 scripts/codepipeline-deploy.sh "$bundle/scripts/codepipeline-deploy.sh"
+          cp scripts/deploy-ec2.sh "$bundle/scripts/"
+          cp docker-compose.yml "$bundle/"
+          printf '%s\n' "$GITHUB_SHA" > "$bundle/deploy/release-sha"
+
+          export GIT_INDEX_FILE="$bundle.index"
+          trap 'rm -rf "$bundle"; rm -f "$GIT_INDEX_FILE"' EXIT
+          bundle_git=(git -C "$bundle" --git-dir="$GITHUB_WORKSPACE/.git" --work-tree="$bundle")
+          "${bundle_git[@]}" add -- docker-compose.yml deploy/release-sha scripts
+          tree=$("${bundle_git[@]}" write-tree)
+          release_commit=$(git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit-tree "$tree" -p "$GITHUB_SHA" -m "Deploy Warehouse Slotting $GITHUB_SHA")
+          git push origin "$release_commit:$tag_ref"
