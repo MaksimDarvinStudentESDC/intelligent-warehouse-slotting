@@ -1,6 +1,13 @@
+x-logging: &service-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
-    image: warehouse-slotting-postgres:local
+    logging: *service-logging
+    image: warehouse-slotting-postgres:${IMAGE_TAG:?}
     build: ./database
     container_name: warehouse-slotting-db
     restart: unless-stopped
@@ -12,8 +19,9 @@ services:
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD in .env}
       DB_MIGRATOR_USERNAME: ${DB_MIGRATOR_USERNAME}
       DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?Set DB_MIGRATOR_PASSWORD in .env}
-    ports:
-      - "127.0.0.1:5433:5432"
+    # Host database access is available only in the explicit dev override.
+    networks:
+      - backend
     volumes:
       - warehouse_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -25,8 +33,14 @@ services:
     mem_limit: 512m
 
   backend:
-    image: warehouse-slotting-backend:local
+    logging: *service-logging
+    image: warehouse-slotting-backend:${IMAGE_TAG:?}
     build: ./backend
+    restart: unless-stopped
+    stop_grace_period: 40s
+    networks:
+      - frontend
+      - backend
     depends_on:
       postgres:
         condition: service_healthy
@@ -37,11 +51,11 @@ services:
       DB_APP_PASSWORD: ${DB_APP_PASSWORD}
       DB_MIGRATOR_USERNAME: ${DB_MIGRATOR_USERNAME}
       DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD}
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      SERVER_SHUTDOWN: graceful
+      SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 30s
       JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-1800}
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=50.0"
-    ports:
-      - "127.0.0.1:8080:8080"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "--max-time", "3", "http://127.0.0.1:8080/openapi.yaml"]
       interval: 5s
@@ -52,8 +66,14 @@ services:
     mem_limit: 768m
 
   frontend:
-    image: warehouse-slotting-frontend:local
+    logging: *service-logging
+    image: warehouse-slotting-frontend:${IMAGE_TAG:?}
     build: ./frontend
+    restart: unless-stopped
+    stop_signal: SIGQUIT
+    stop_grace_period: 30s
+    networks:
+      - frontend
     depends_on:
       backend:
         condition: service_healthy
@@ -69,3 +89,8 @@ services:
 
 volumes:
   warehouse_postgres_data:
+
+networks:
+  frontend:
+  backend:
+    internal: true

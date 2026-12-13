@@ -57,7 +57,8 @@ The backend recommendation engine and placement workflow are implemented. The re
 
 | Mode | Frontend (host) | Backend (host) | PostgreSQL (host) |
 | --- | --- | --- | --- |
-| Full Docker Compose | 5173 | 8080 | 5433 |
+| Full Docker Compose | 5173 | Internal | Internal |
+| Full Docker Compose with dev override | 5173 | 8080 | 5433 |
 | Isolated local demo (Maven/Vite) | 5173 | 8081 | 5434 |
 | Normal local development | 5173 | 8080 | 5433 |
 
@@ -65,21 +66,23 @@ Use one frontend at a time. Stop the Compose frontend before starting Vite. For 
 
 ## Run with Docker Compose
 
-Install Docker Engine with Docker Compose v2.24 or newer, or Docker Desktop using Linux containers. From the repository root, copy `.env.example` to `.env` and replace the three example database passwords with local values. Keep the application and migration usernames from the example. Set `JWT_SECRET` to a random Base64-encoded value with at least 32 decoded bytes.
+Install Docker Engine with Docker Compose v2.24 or newer, or Docker Desktop using Linux containers. For a fresh deployment, copy `.env.example` to `.env` from the repository root and replace the three example database passwords with local values. Set `IMAGE_TAG` to the release version or commit SHA. On an existing installation, add `IMAGE_TAG` to the current `.env` and keep its active database credentials. Keep the application and migration usernames from the example. Set `JWT_SECRET` to a random Base64-encoded value with at least 32 decoded bytes.
 
 Windows PowerShell:
 
 ```powershell
-Copy-Item .env.example .env
-$bytes = New-Object byte[] 32
-$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
-$secret = [Convert]::ToBase64String($bytes)
-(Get-Content .env) -replace '^JWT_SECRET=.*$', "JWT_SECRET=$secret" |
-  Set-Content -Encoding ascii .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+if (Select-String -Path .env -Pattern '^JWT_SECRET=\s*$' -Quiet) {
+    $bytes = New-Object byte[] 32
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+    $secret = [Convert]::ToBase64String($bytes)
+    (Get-Content .env) -replace '^JWT_SECRET=.*$', "JWT_SECRET=$secret" |
+      Set-Content -Encoding ascii .env
+}
 ```
 
-On Linux or macOS, use `cp .env.example .env` and generate the secret with `openssl rand -base64 32`. If you already have a local `.env`, edit it in place. If you have an existing database volume, keep its database credentials. Stop local Spring Boot and Vite processes before starting Compose so ports 8080 and 5173 are available.
+On Linux or macOS, copy the template only if `.env` does not already exist. Generate a new secret with `openssl rand -base64 32` when initializing a new deployment. Keep the existing secret if active sessions must remain valid. Stop any local frontend on port 5173 before starting Compose.
 
 ```bash
 docker compose config --quiet
@@ -87,13 +90,21 @@ docker compose up --build --wait --wait-timeout 180
 docker compose ps
 ```
 
-Open [the web interface](http://127.0.0.1:5173) and [Swagger UI](http://127.0.0.1:8080/swagger-ui.html). To verify that Nginx reaches the API, run `curl -i http://127.0.0.1:5173/api/auth/me` (`curl.exe` in Windows PowerShell). An unauthenticated request should receive HTTP 401. For a dedicated local Compose demo database, run `powershell -NoProfile -File database/scripts/load-demo-data.ps1 -Environment Development` after the stack is healthy. This seeds demo accounts and warehouse data. See the [database guide](database/README.md). Run `docker compose down` to stop the stack and retain the database volume.
+Open [the web interface](http://127.0.0.1:5173). In this mode, the host exposes only the frontend on loopback. On a server, route public HTTPS traffic through a host reverse proxy to this listener. To verify that Nginx reaches the API, run `curl -i http://127.0.0.1:5173/api/auth/me` (`curl.exe` in Windows PowerShell). An unauthenticated request should receive HTTP 401. Run `docker compose down` to stop the stack and retain the database volume.
+
+For host access to Swagger on port 8080 and PostgreSQL on port 5433, opt into the development override.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build --wait --wait-timeout 180
+```
+
+With this override, open [Swagger UI](http://127.0.0.1:8080/swagger-ui.html). To seed a dedicated local development Compose database, use `powershell -NoProfile -File database/scripts/load-demo-data.ps1 -Environment Development` after the stack is healthy. See the [database guide](database/README.md).
 
 ### Containerization evidence
 
 | Criterion requirement | Where implemented | How to verify |
 | --- | --- | --- |
-| Dockerfile and .dockerignore for each service | [backend/](backend/), [frontend/](frontend/), [database/](database/) | Run `docker compose build`. |
+| Dockerfile and .dockerignore for each service | [Backend](backend/Dockerfile), [Frontend](frontend/Dockerfile), [Database](database/Dockerfile) | Run `docker compose build`. |
 | Compose and environment template | [docker-compose.yml](docker-compose.yml), [.env.example](.env.example) | Configure `.env` and run `docker compose config --quiet`. |
 | Image purpose, base, size and optimizations | [Image descriptions](docs/deployment/containerization.md#images) | Inspect Dockerfiles and run the measurements below. |
 | Container roles, ports, volumes, environment, healthchecks and limits | [Container descriptions](docs/deployment/containerization.md#containers), [docker-compose.yml](docker-compose.yml) | Run `docker compose up --build --wait` and `docker compose ps`. |
@@ -185,7 +196,7 @@ Import and strategy comparison pages remain placeholders. On a fresh seed, wareh
 
 ### Normal development environment
 
-Stop the Compose frontend and backend first (`docker compose stop frontend backend`). Use `docker compose up -d postgres` for the main database (5433), load `.env` into the backend terminal as above without the test DB override, and use backend port 8080 (`$env:SERVER_PORT = '8080'`). Vite defaults to 8080; remove a previous override with `Remove-Item Env:VITE_API_PROXY_TARGET -ErrorAction SilentlyContinue`. Seed only a dedicated local demo database with `-Environment Development` (confirmation required). Never reset an existing database merely to load fixtures.
+Stop the Compose frontend and backend first (`docker compose stop frontend backend`). Use `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres` for the main database (5433), load `.env` into the backend terminal as above without the test DB override, and use backend port 8080 (`$env:SERVER_PORT = '8080'`). Vite defaults to 8080; remove a previous override with `Remove-Item Env:VITE_API_PROXY_TARGET -ErrorAction SilentlyContinue`. Seed only a dedicated local demo database with `-Environment Development` (confirmation required). Never reset an existing database merely to load fixtures.
 
 ### Troubleshooting and checks
 

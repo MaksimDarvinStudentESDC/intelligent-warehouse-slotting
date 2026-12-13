@@ -1,4 +1,5 @@
 -- Local demonstration only. Run after Flyway V1-V6 as database administrator.
+-- Create accounts with the PowerShell demo loader before applying fixtures.
 BEGIN;
 SET LOCAL search_path TO public;
 
@@ -240,11 +241,8 @@ DO $$ BEGIN
  IF EXISTS (SELECT 1 FROM products p JOIN compat_groups g ON g.warehouse_id=p.warehouse_id AND g.code=CASE p.sku WHEN 'DEMO-AX' THEN 'DEMO-A' ELSE 'DEMO-B' END WHERE p.warehouse_id=(SELECT wid FROM demo_context) AND p.sku IN ('DEMO-AX','DEMO-BX') AND p.compat_group_id IS NOT NULL AND p.compat_group_id<>g.id) THEN RAISE EXCEPTION 'Conflicting demo compatibility assignment'; END IF;
 END $$;
 UPDATE products p SET compat_group_id=g.id FROM compat_groups g WHERE p.warehouse_id=(SELECT wid FROM demo_context) AND g.warehouse_id=p.warehouse_id AND p.compat_group_id IS NULL AND ((p.sku='DEMO-AX' AND g.code='DEMO-A') OR (p.sku='DEMO-BX' AND g.code='DEMO-B'));
-INSERT INTO users (login,full_name,password_hash,role) VALUES ('demo_operator','Demo Operator','$2y$10$juJjGtii.N07GYAxrh5y5uP92fCAaob6jY7NfwxMthSdyOiS1I2du','operator') ON CONFLICT ((lower(login))) DO NOTHING;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM users WHERE login='demo_operator' AND role='operator' AND is_active) THEN RAISE EXCEPTION 'Conflicting demo account demo_operator'; END IF; END $$;
-INSERT INTO users (login,full_name,password_hash,role) VALUES ('demo_manager','Demo Manager','$2y$10$sDCOQhD5m0RfkQ9.9vsCReWFisF.ZlxnHcTgheMEearyhHnFtoATe','manager') ON CONFLICT ((lower(login))) DO NOTHING;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM users WHERE login='demo_manager' AND role='manager' AND is_active) THEN RAISE EXCEPTION 'Conflicting demo account demo_manager'; END IF; END $$;
-INSERT INTO users (login,full_name,password_hash,role) VALUES ('demo_planner','Demo Planner','$2y$10$yVYmgOWPsjIeMuPK3wresuUagxXhofZl3fqYMEvEdp1m14JmedG9S','planner') ON CONFLICT ((lower(login))) DO NOTHING;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM users WHERE login='demo_planner' AND role='planner' AND is_active) THEN RAISE EXCEPTION 'Conflicting demo account demo_planner'; END IF; END $$;
 
 -- Insert initial stock only once; never overwrite existing occupancy.

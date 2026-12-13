@@ -10,6 +10,18 @@ function Invoke-Docker {
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
     Invoke-Docker compose config --quiet
+    $runtimeImages = @(Invoke-Docker compose config --images)
+    $baseImages = @(
+        foreach ($file in 'backend/Dockerfile', 'frontend/Dockerfile', 'database/Dockerfile') {
+            Get-Content $file | ForEach-Object {
+                if ($_ -match '^FROM\s+(\S+@sha256:[0-9a-f]{64})(?:\s|$)') { $Matches[1] }
+            }
+        }
+    ) | Sort-Object -Unique
+    foreach ($image in $baseImages) {
+        Invoke-Docker pull $image
+    }
+    $postgresBase = (Get-Content database/Dockerfile -TotalCount 1) -replace '^FROM\s+', ''
     $build = [System.Diagnostics.Stopwatch]::StartNew()
     Invoke-Docker compose build --no-cache
     $build.Stop()
@@ -24,16 +36,15 @@ try {
 
     $images = @(
         'warehouse-slotting-backend:baseline'
-        'warehouse-slotting-backend:local'
         'warehouse-slotting-frontend:baseline'
-        'warehouse-slotting-frontend:local'
-        'postgres:17-alpine'
-        'warehouse-slotting-postgres:local'
-    )
+        $postgresBase
+    ) + $runtimeImages
     Invoke-Docker image inspect --format '{{.RepoTags}} {{.Os}}/{{.Architecture}} {{.Size}} bytes' @images
     'Build without layer cache (s): {0:F2}' -f $build.Elapsed.TotalSeconds
     'Cold start to healthy (s): {0:F2}' -f $start.Elapsed.TotalSeconds
     Invoke-Docker compose ps
+    $containers = @(Invoke-Docker compose ps -q)
+    Invoke-Docker stats --no-stream --format 'table {{.Name}}	{{.CPUPerc}}	{{.MemUsage}}' @containers
 }
 finally {
     Pop-Location

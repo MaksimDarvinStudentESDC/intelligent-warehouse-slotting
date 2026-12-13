@@ -1,4 +1,4 @@
-# Local demo data (Flyway V6 or V7)
+# Local demo data (Flyway V6 or later)
 
 Follow the [root quick start](../README.md) to configure `.env`, start PostgreSQL and launch the matching backend. Existing migrations are unchanged.
 Use only on a local demo database. Stop other writers and do not run the loader concurrently.
@@ -6,15 +6,19 @@ Use only on a local demo database. Stop other writers and do not run the loader 
 ## Test environment (recommended)
 
 1. Start `docker compose -p warehouse-init-test -f docker-compose.init-test.yml up -d`.
-2. Start the test backend with `DB_URL=jdbc:postgresql://localhost:5434/warehouse_slotting` and `SERVER_PORT=8081`, with the configured database credentials and JWT secret. Confirm Flyway V6 or V7 and the URL in the logs. Stop the development backend if uncertain about routing.
+2. Start the test backend with `DB_URL=jdbc:postgresql://localhost:5434/warehouse_slotting` and `SERVER_PORT=8081`, with the configured database credentials and JWT secret. Confirm Flyway V6 or later and the URL in the logs. Stop the development backend if uncertain about routing.
 3. From repository root run `powershell -NoProfile -ExecutionPolicy Bypass -File database/scripts/load-demo-data.ps1`.
 4. In the frontend PowerShell terminal set `$env:VITE_API_PROXY_TARGET = "http://localhost:8081"` before `npm run dev`.
 
-For the normal development environment use `-Environment Development` only on a dedicated demo database, with backend port 8080 and database port 5433. The script asks for confirmation. Existing conflicting fixtures can cause a rollback; do not delete data to force success.
+For the normal development environment use `-Environment Development` only on a dedicated demo database, with backend port 8080 and database port 5433. For the full Docker stack, start it with `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d` to publish those ports on loopback. The script asks for confirmation. Existing conflicting fixtures can cause a rollback; do not delete data to force success.
 
-## Accounts (public local demo credentials only)
+## Local demo accounts
 
-All three use `DemoLocal2026!`: `demo_operator`, `demo_manager`, `demo_planner`. Passwords are BCrypt hashes in SQL. Existing accounts are not reset. Never deploy these accounts to production.
+The loader creates `demo_operator`, `demo_manager` and `demo_planner` with independently generated passwords. It prints a password once, after the corresponding account has been committed. Save the credentials locally. PostgreSQL stores BCrypt hashes, and existing accounts keep their passwords, roles and activation status.
+
+Use `-AccountsOnly` to prepare accounts without running the warehouse fixtures or classification. The full loader asks for the existing planner password if it needs to run classification and the planner account already exists. The accounts are committed before loading the warehouse fixtures, so their passwords remain valid if a later fixture fails.
+
+For the containerized local demo on port 5173, add `-Environment Development -ApiBaseUrl http://127.0.0.1:5173` to send classification requests through Nginx. Reserve the demo accounts for local demo databases.
 
 ## Expected on a fresh V4 database
 
@@ -22,7 +26,7 @@ One warehouse, seven zones, 42 locations, nine products, 66 outbound rows (10,00
 
 ## Repeat run
 
-The role initialization script runs only on a fresh PostgreSQL volume. Do not remove the main development volume. The loader requires Flyway V6 or V7 and a running backend connected to the selected database.
+The role initialization script runs only on a fresh PostgreSQL volume. Do not remove the main development volume. The loader requires Flyway V6 or later and a running backend connected to the selected database.
 
 Run the same command twice. Existing fixture rows are preserved; the loader skips classification if that warehouse/window already exists. This is not a reset tool. Existing user edits and expired batches are not reverted. SQL commits before API classification, so if API fails, fix the backend and rerun. No claim of atomicity across SQL and HTTP.
 
