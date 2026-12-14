@@ -7,6 +7,9 @@ import com.warehouse.slotting.experiment.model.*;
 import com.warehouse.slotting.experiment.simulation.SimulationAdapter;
 import com.warehouse.slotting.repository.LatestProductClassificationRepository;
 import com.warehouse.slotting.repository.LatestProductClassificationRepository.ProductClasses;
+import com.warehouse.slotting.repository.StrategyConfigRepository;
+import com.warehouse.slotting.support.WarehouseTestDatabase;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -30,6 +33,26 @@ class SimulatorRankingParityTest {
     @ParameterizedTest
     @MethodSource("scenarios")
     void liveRankersMatchSimulatorOverTheSameFeasibleLocations(OutboundFlow flow, boolean urgent) {
+        var weights = mock(WeightedScoreConfigProvider.class);
+        when(weights.loadDefault()).thenReturn(ExperimentConfig.validation("stage5-2026-12-06").weights());
+        assertParity(flow, urgent, weights);
+    }
+
+    @Test
+    void migratedDefaultProfileMatchesFrozenSimulatorRanking() {
+        try (var db = WarehouseTestDatabase.start()) {
+            var repository = new StrategyConfigRepository(db.jdbc());
+            var weights = new WeightedScoreConfigProvider(repository);
+            var expected = ExperimentConfig.validation("stage5-2026-12-06");
+            assertEquals(1L, db.jdbc().queryForObject(
+                    "select count(*) from strategy_configs where is_default and frozen_at is not null", Long.class));
+            assertEquals(expected.weights(), weights.loadDefault());
+            assertEquals(expected.topN(), repository.findDefaultTopN().orElseThrow());
+            assertParity(OutboundFlow.PICKING, true, weights);
+        }
+    }
+
+    private static void assertParity(OutboundFlow flow, boolean urgent, WeightedScoreConfigProvider weights) {
         var date = LocalDate.of(2026, 12, 6);
         var snapshot = new SyntheticDataGenerator().generate(new ScenarioDefinition(
                 Type.S3, Scale.MEDIUM, Purpose.VALIDATION, 121, date));
@@ -38,8 +61,6 @@ class SimulatorRankingParityTest {
         var groups = adapter.groups(state);
         var config = ExperimentConfig.validation("stage5-2026-12-06");
         var classifications = mock(LatestProductClassificationRepository.class);
-        var weights = mock(WeightedScoreConfigProvider.class);
-        when(weights.loadDefault()).thenReturn(config.weights());
         List<RankingStrategy> rankers = List.of(new NearestFeasibleStrategy(),
                 new PickFrequencyStrategy(classifications), new WeightedScoreStrategy(classifications, weights));
 

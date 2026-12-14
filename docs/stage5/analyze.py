@@ -151,6 +151,34 @@ def work_summary(replayed):
     return output
 
 
+def plot_regimes(replayed, path):
+    from matplotlib.colors import ListedColormap
+    import numpy as np
+
+    rows = work_summary(replayed)
+    picks = np.linspace(0, 3000, 301)
+    price = np.linspace(0, 3, 151)
+    x, y = np.meshgrid(picks, price)
+    fig, axes = plt.subplots(1, 3, figsize=(12, 4), sharey=True, layout="constrained")
+    for axis, scenario in zip(axes, TYPES):
+        by_strategy = {row["strategy"]: row for row in rows if row["scenario"] == scenario}
+        w1, b2 = by_strategy["W1"], by_strategy["B2"]
+        delta = (w1["putaway_proxy_m"] - b2["putaway_proxy_m"]
+                 + y * (w1["relocation_distance_m"] - b2["relocation_distance_m"])
+                 + x * (w1["kpi1b_final"] - b2["kpi1b_final"]))
+        axis.contourf(x, y, delta, levels=[delta.min() - 1, 0, delta.max() + 1],
+                      cmap=ListedColormap(["#d1fae5", "#ffedd5"]))
+        axis.contour(x, y, delta, levels=[0], colors=["#334155"], linewidths=1.5)
+        axis.axhline(1, color="#64748b", linestyle=":", linewidth=1)
+        axis.text(0.06, 0.87, "W1 lower", transform=axis.transAxes, fontsize=9)
+        axis.text(0.69, 0.09, "B2 lower", transform=axis.transAxes, fontsize=9)
+        axis.set(title=scenario, xlabel="Number of picks")
+    axes[0].set_ylabel("Relative relocation cost per metre")
+    fig.suptitle("Exploratory workload map · W1 vs B2")
+    fig.savefig(path, dpi=180)
+    plt.close(fig)
+
+
 def plot(points, path, *, distance=False):
     fig, axes = plt.subplots(1, 3, figsize=(13, 4.5), sharey=True, layout="constrained")
     offsets = {
@@ -213,6 +241,7 @@ def main():
         replayed = groups(args.diagnostics, (*BASELINES, "weighted_score"), 101, 10)
         write_csv(args.out / "diagnostics-summary.csv", diagnostics(pairs, replayed))
         write_csv(args.out / "work-summary.csv", work_summary(replayed))
+        plot_regimes(replayed, args.out / "work-regime-map.png")
         write_csv(args.out / "paired-exploratory.csv", validation(replayed, {
             "kpi1b": -1, "kpi1b_final": -1, "kpi2b": -1, "relocation_distance_m": -1,
         }))

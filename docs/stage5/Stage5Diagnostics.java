@@ -59,24 +59,91 @@ class Stage5Diagnostics {
     public static void main(String[] args) {
         var generator = new SyntheticDataGenerator();
         var engine = new SimulationEngine();
-        var runs = runs(args, ExperimentConfig.validation("stage5-2026-12-06"));
+        var reference = ExperimentConfig.validation("stage5-2026-12-06");
+        boolean limits = args.length > 0 && args[0].equals("LIMITS");
+        boolean scaleCheck = args.length > 0 && args[0].equals("SCALE");
+        boolean criteria = args.length > 0 && args[0].equals("CRITERIA");
+        boolean followUp = limits || scaleCheck || criteria;
+        var runs = followUp ? runs(new String[]{"CONFIRM", "W1"}, reference) : runs(args, reference);
+        if (limits) {
+            runs = java.util.stream.IntStream.of(0, 5, 10, 25, 1000).boxed()
+                    .flatMap(cap -> runsForCap(reference, cap).stream()).toList();
+        }
+        if (criteria) {
+            runs = criteriaRuns(reference);
+        }
         boolean tuning = args.length > 0 && args[0].equals("TUNING");
-        int count = tuning ? 5 : 10;
-        int first = args.length == 0 ? 101 : tuning ? 1 : 201;
+        int count = followUp ? 3 : tuning ? 5 : 10;
+        int first = limits || criteria ? 301 : scaleCheck ? 401 : args.length == 0 ? 101 : tuning ? 1 : 201;
+        var scales = scaleCheck
+                ? args.length > 1 ? List.of(Scale.valueOf(args[1])) : List.of(Scale.SMALL, Scale.LARGE)
+                : List.of(Scale.MEDIUM);
+        int selectedSeed = scaleCheck && args.length > 2 ? Integer.parseInt(args[2]) : 0;
+        if (selectedSeed != 0 && (selectedSeed < 401 || selectedSeed > 409)) {
+            throw new IllegalArgumentException("Scale seed must be in 401–409");
+        }
         var calculator = new KpiCalculator();
         System.out.println("type,seed,hash,strategy,kpi1,kpi2,kpi3,kpi4,si1,si2,accepted,rejected,"
                 + "rejected_volume,short_life_count,checkpoints,capped_checkpoints,kpi2b,kpi1b,"
-                + "weighted_pick_distance,represented_picks,kpi1b_final,weighted_pick_distance_final,relocation_distance_m,short_life_initially_fast,short_life_finally_fast");
+                + "weighted_pick_distance,represented_picks,kpi1b_final,weighted_pick_distance_final,relocation_distance_m,short_life_initially_fast,short_life_finally_fast"
+                + (followUp ? ",scale,relocation_cap,elapsed_ms,arrivals" : ""));
         var startDate = LocalDate.parse("2026-12-06");
+        for (var scale : scales) {
+            runScale(args, generator, engine, runs, followUp, tuning, count, first, calculator, startDate, scale, selectedSeed);
+        }
+    }
+
+    private static List<Run> criteriaRuns(ExperimentConfig reference) {
+        var runs = new ArrayList<Run>();
+        runs.add(new Run("W1", "weighted_score", reference));
+        runs.add(criterionRun("D", new double[]{1, 0, 0, 0}, reference));
+
+        var weights = reference.weights();
+        double[] base = {weights.distanceWeight(), weights.classWeight(), weights.expiryWeight(),
+                weights.utilizationWeight()};
+        String[] labels = {"W1-no-distance", "W1-no-class", "W1-no-expiry", "W1-no-volume"};
+        for (int omitted = 0; omitted < labels.length; omitted++) {
+            double[] remaining = base.clone();
+            remaining[omitted] = 0;
+            double sum = java.util.Arrays.stream(remaining).sum();
+            for (int index = 0; index < remaining.length; index++) {
+                remaining[index] /= sum;
+            }
+            runs.add(criterionRun(labels[omitted], remaining, reference));
+        }
+        return runs;
+    }
+
+    private static Run criterionRun(String label, double[] w, ExperimentConfig reference) {
+        var weights = new WeightedScoreConfig(w[0], w[1], w[2], w[3], reference.weights().expiryHorizonDays());
+        var config = new ExperimentConfig(weights, reference.topN(), reference.checkpointInterval(),
+                reference.maxRelocations(), reference.shortShelfLifeDays(), reference.protocolVersion(),
+                reference.generatorVersion(), reference.implementationVersion());
+        return new Run(label, "weighted_score", config);
+    }
+
+    private static List<Run> runsForCap(ExperimentConfig reference, int cap) {
+        var config = new ExperimentConfig(reference.weights(), reference.topN(), reference.checkpointInterval(), cap,
+                reference.shortShelfLifeDays(), reference.protocolVersion(), reference.generatorVersion(),
+                reference.implementationVersion());
+        return runs(new String[]{"CONFIRM", "W1"}, config);
+    }
+
+    private static void runScale(String[] args, SyntheticDataGenerator generator, SimulationEngine engine,
+                                 List<Run> runs, boolean followUp, boolean tuning,
+                                 int count, int first, KpiCalculator calculator, LocalDate startDate, Scale scale, int selectedSeed) {
         for (var type : Type.values()) {
             int firstSeed = first + type.ordinal() * count;
             for (int seed = firstSeed; seed < firstSeed + count; seed++) {
-                var definition = new ScenarioDefinition(type, Scale.MEDIUM, args.length == 0 ? Purpose.VALIDATION : tuning ? Purpose.TUNING : Purpose.TEST, seed, startDate);
+                if (selectedSeed != 0 && seed != selectedSeed) continue;
+                var definition = new ScenarioDefinition(type, scale, args.length == 0 ? Purpose.VALIDATION : tuning ? Purpose.TUNING : Purpose.TEST, seed, startDate);
                 var snapshot = generator.generate(definition);
                 var hash = generator.datasetHash(snapshot);
                 for (var run : runs) {
                     var config = run.config();
+                    long start = System.nanoTime();
                     var result = engine.run(snapshot, config, run.strategy());
+                    long elapsedMs = (System.nanoTime() - start) / 1_000_000;
                     var metrics = calculator.calculate(snapshot, result, config);
                     var shortLife = shortLifeCohort(snapshot, result, config);
                     var pickDistance = pickDistance(snapshot, result, false);
@@ -87,7 +154,7 @@ class Stage5Diagnostics {
                     var meanCandidates = result.checkpoints().stream()
                             .mapToInt(SimulationResult.Checkpoint::relocationCandidates).average().orElseThrow();
                     long capped = result.checkpoints().stream()
-                            .filter(c -> c.completedRelocations() == config.maxRelocations()).count();
+                            .filter(c -> config.maxRelocations() > 0 && c.completedRelocations() == config.maxRelocations()).count();
                     System.out.println(String.join(",", type.name(), Integer.toString(seed), hash,
                             run.label(), String.valueOf(metrics.kpi1()), Long.toString(metrics.kpi2()),
                             String.valueOf(metrics.kpi3()), Long.toString(metrics.kpi4()), String.valueOf(metrics.si1()),
@@ -99,7 +166,9 @@ class Stage5Diagnostics {
                             String.valueOf(finalPickDistance.metersPerPick()),
                             Double.toString(finalPickDistance.weightedDistance()),
                             Long.toString(relocationDistance(snapshot, result)),
-                            Long.toString(shortLife.initiallyFast()), Long.toString(shortLife.finallyFast())));
+                            Long.toString(shortLife.initiallyFast()), Long.toString(shortLife.finallyFast()))
+                            + (followUp ? "," + scale + "," + config.maxRelocations() + "," + elapsedMs
+                            + "," + snapshot.arrivals().size() : ""));
                 }
             }
         }

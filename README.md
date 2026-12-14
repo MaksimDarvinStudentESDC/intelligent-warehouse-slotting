@@ -18,6 +18,12 @@ The system aims to recommend suitable storage locations for incoming products or
 
 The system uses a combination of hard constraints and multi-criteria ranking to evaluate suitable storage locations and generate explainable placement recommendations.
 
+## Experimental results
+
+- [Experiment report](docs/README.md)
+- [Exploratory follow-up: relocation limits, scale and criteria](docs/experiment/exploratory-follow-up.md)
+- [SI3 operator session materials](docs/testing/evidence/SI3-session.md)
+
 ## Technology Stack
 
 | Component           | Technology        |
