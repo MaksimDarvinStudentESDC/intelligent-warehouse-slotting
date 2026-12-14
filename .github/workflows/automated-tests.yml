@@ -140,15 +140,44 @@ jobs:
       - name: Verify specifications are identical
         run: diff -u docs/api/openapi.yaml backend/src/main/resources/static/openapi.yaml
 
+  dependency-scan:
+    name: Scan Maven and npm dependencies (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Scan dependency manifests
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_INCLUDE_DEV_DEPS: 'true'
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          format: table
+          output: trivy-dependencies.txt
+          exit-code: '0'
+
+      - name: Upload dependency vulnerability report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-dependencies
+          path: trivy-dependencies.txt
+          if-no-files-found: warn
+
   publish-images:
     name: Publish images to GHCR
-    needs: [backend-tests, frontend-unit-tests, frontend-e2e-tests, openapi-validation]
+    needs: [backend-tests, frontend-unit-tests, frontend-e2e-tests, openapi-validation, dependency-scan]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/epic-6-experimental-evaluation'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     strategy:
+      fail-fast: false
       matrix:
         include:
           - service: postgres
@@ -158,8 +187,6 @@ jobs:
           - service: frontend
             context: frontend
     env:
-      GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      GHCR_USER: ${{ github.actor }}
       SERVICE: ${{ matrix.service }}
       BUILD_CONTEXT: ${{ matrix.context }}
     steps:
@@ -170,11 +197,11 @@ jobs:
         with:
           name: backend-application
           path: ${{ runner.temp }}/warehouse-backend-artifact
-      - name: Build and publish the commit image
+      - name: Build the commit image
+        id: build
         run: |
           set -euo pipefail
           image="ghcr.io/${GITHUB_REPOSITORY,,}-${SERVICE}:${GITHUB_SHA}"
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
           build_args=()
           if [[ "$SERVICE" == backend ]]; then
             artifact_dir="$RUNNER_TEMP/warehouse-backend-artifact"
@@ -190,7 +217,36 @@ jobs:
           docker build --platform linux/amd64 --provenance=false "${build_args[@]}" \
             --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
             --tag "$image" "$BUILD_CONTEXT"
-          docker push "$image"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      - name: Scan the local image before publication
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IMAGE_SRC: docker
+        with:
+          image-ref: ${{ steps.build.outputs.image }}
+          scanners: vuln
+          format: table
+          output: trivy-image.txt
+          exit-code: '0'
+
+      - name: Upload image vulnerability report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-image-${{ matrix.service }}
+          path: trivy-image.txt
+          if-no-files-found: warn
+
+      - name: Publish the scanned image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          IMAGE: ${{ steps.build.outputs.image }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          docker push "$IMAGE"
 
   publish-deployment-tag:
     name: Publish CodePipeline deployment tag
