@@ -64,6 +64,24 @@ public class ProductImportService {
     }
 
     long submit(Type type, long warehouse, long user, String fileName, byte[] bytes) {
+        long started = System.nanoTime();
+        try {
+            return submitJob(type, warehouse, user, fileName, bytes);
+        } catch (RuntimeException ex) {
+            var log = ex instanceof UseCaseException ? LOG.atWarn() : LOG.atError();
+            log.addKeyValue("event", "csv_import.submission")
+                    .addKeyValue("outcome", ex instanceof UseCaseException ? "rejected" : "failed")
+                    .addKeyValue("entity_type", type.name())
+                    .addKeyValue("warehouse_id", warehouse)
+                    .addKeyValue("duration_ms", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started))
+                    .addKeyValue("error_type", ex instanceof UseCaseException error
+                            ? error.kind().name() : ex.getClass().getSimpleName())
+                    .log("CSV import submission unsuccessful");
+            throw ex;
+        }
+    }
+
+    private long submitJob(Type type, long warehouse, long user, String fileName, byte[] bytes) {
         if (!Boolean.TRUE.equals(db.queryForObject(
                 "select exists(select 1 from warehouses where id=? and kind='live')",
                 Boolean.class, warehouse))) {
@@ -85,8 +103,15 @@ public class ProductImportService {
                 values (?, cast(? as import_entity), ?, ?, ?) returning id
                 """, Long.class, warehouse, type.name(), fileName, rows.size(), user));
         try {
-            executor.execute(() -> run(id, warehouse, user, rows));
+            executor.execute(() -> run(id, type, warehouse, user, rows));
         } catch (RejectedExecutionException ex) {
+            LOG.atWarn().addKeyValue("event", "csv_import.job")
+                    .addKeyValue("outcome", "rejected")
+                    .addKeyValue("job_id", id)
+                    .addKeyValue("entity_type", type.name())
+                    .addKeyValue("warehouse_id", warehouse)
+                    .addKeyValue("error_type", "QUEUE_FULL")
+                    .log("CSV import queue is full");
             finish(id, "failed", "The import queue is full. Try again later.");
         }
         return id;
@@ -104,11 +129,22 @@ public class ProductImportService {
                 () -> new UseCaseException(UseCaseException.Kind.NOT_FOUND, "Import job not found"));
     }
 
-    private void run(long id, long warehouse, long user, List<? extends ProductCsv.Row<?>> rows) {
+    private void run(long id, Type type, long warehouse, long user, List<? extends ProductCsv.Row<?>> rows) {
+        long started = System.nanoTime();
+        int imported = 0;
+        int skipped = 0;
+        int errors = 0;
         try {
             db.update("update import_jobs set status='running', started_at=now() where id=?", id);
+            LOG.atInfo().addKeyValue("event", "csv_import.job")
+                    .addKeyValue("outcome", "started")
+                    .addKeyValue("job_id", id)
+                    .addKeyValue("entity_type", type.name())
+                    .addKeyValue("warehouse_id", warehouse)
+                    .addKeyValue("total_rows", rows.size())
+                    .log("CSV import started");
             for (ProductCsv.Row<?> row : rows) {
-                transaction.executeWithoutResult(status -> {
+                RowResult committed = transaction.execute(status -> {
                     RowResult result = row.error() != null
                             ? error(row, row.error()) : save(warehouse, user, row);
                     if (result.error() != null) {
@@ -121,13 +157,41 @@ public class ProductImportService {
                     } else {
                         db.update("update import_jobs set skipped_rows=skipped_rows+1 where id=?", id);
                     }
+                    return result;
                 });
+                if (committed.error() != null) {
+                    errors++;
+                } else if (committed.counter().equals("imported")) {
+                    imported++;
+                } else {
+                    skipped++;
+                }
             }
             finish(id, "completed", null);
         } catch (RuntimeException ex) {
-            LOG.error("Product import job {} failed", id, ex);
+            LOG.atError().addKeyValue("event", "csv_import.job")
+                    .addKeyValue("outcome", "failed")
+                    .addKeyValue("job_id", id)
+                    .addKeyValue("entity_type", type.name())
+                    .addKeyValue("warehouse_id", warehouse)
+                    .addKeyValue("processed_rows", imported + skipped + errors)
+                    .addKeyValue("duration_ms", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started))
+                    .addKeyValue("error_type", ex.getClass().getSimpleName())
+                    .log("CSV import failed");
             finish(id, "failed", "Import stopped. Upload the same file to retry.");
+            return;
         }
+        LOG.atInfo().addKeyValue("event", "csv_import.job")
+                .addKeyValue("outcome", errors == 0 ? "completed" : "completed_with_row_errors")
+                .addKeyValue("job_id", id)
+                .addKeyValue("entity_type", type.name())
+                .addKeyValue("warehouse_id", warehouse)
+                .addKeyValue("total_rows", rows.size())
+                .addKeyValue("imported_rows", imported)
+                .addKeyValue("skipped_rows", skipped)
+                .addKeyValue("error_rows", errors)
+                .addKeyValue("duration_ms", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started))
+                .log("CSV import completed");
     }
 
     private RowResult save(long warehouse, long user, ProductCsv.Row<?> row) {
