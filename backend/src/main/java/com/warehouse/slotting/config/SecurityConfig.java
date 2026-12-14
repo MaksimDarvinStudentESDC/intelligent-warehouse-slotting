@@ -2,6 +2,7 @@ package com.warehouse.slotting.config;
 
 import com.warehouse.slotting.repository.UserRepository;
 
+import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
@@ -111,6 +112,9 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(
                                 DispatcherType.ERROR
                         ).permitAll()
+
+                        // Prometheus is exposed by the private management listener.
+                        .requestMatchers(EndpointRequest.to("prometheus")).permitAll()
 
                         // Public API documentation
                         .requestMatchers(

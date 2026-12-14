@@ -45,6 +45,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      WAREHOUSE_MANAGEMENT_PORT: "9091"
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
       DB_APP_USERNAME: ${DB_APP_USERNAME}
