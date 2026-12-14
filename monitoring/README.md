@@ -1,50 +1,74 @@
-# Мониторинг демо-стенда Warehouse Slotting
+# Мониторинг Warehouse Slotting
 
-## Метрики и дашборд
+Стек запускается отдельно от приложения. Docker Compose сохраняет данные в именованных томах. При обновлении используй прежнее имя проекта мониторинга, чтобы подключить существующие тома и сохранить пароль Grafana.
 
-1. Распакуй ZIP в корень проекта, проверь diff и запушь изменения в ветку
-   `feature/epic-6-experimental-evaluation`. Дождись успешного CI и CodePipeline.
-   Код приложения запускает Actuator на порту 9091 внутри Docker. AWS CodePipeline
-   доставляет только приложение. Стек мониторинга устанавливается отдельно.
-2. Перед установкой проверь свободное место через `df -h /`. Docker скачает
-   два дополнительных образа и создаст два тома.
-3. Из корня проекта в Windows PowerShell скопируй папку на EC2:
+## Локальная проверка в Windows
 
-   ```powershell
-   scp -i "$env:USERPROFILE\Downloads\warehouse-demo-ec2.pem" -r .\monitoring ubuntu@13.60.208.166:/home/ubuntu/
-   ```
+Распакуй папку `monitoring` в корень репозитория и запусти из PowerShell. Если приложение поднято с явным именем Compose-проекта, используй то же имя во всех командах для приложения.
 
-4. В SSH-сессии либо в терминале EC2 Instance Connect выполни:
+```powershell
+docker compose up -d --wait
+$app = docker compose config --format json | ConvertFrom-Json
+$env:WAREHOUSE_APP_PROJECT = $app.name
+$env:WAREHOUSE_APP_NETWORK = $app.networks.frontend.name
+Set-Location monitoring
+```
 
-   ```bash
-   cd ~/monitoring
-   umask 077
-   if [ ! -e .env ]; then
-     printf 'GRAFANA_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
-   fi
-   chmod 600 .env
-   sudo docker compose -p warehouse-monitoring config --quiet
-   sudo docker compose -p warehouse-monitoring up -d
-   sudo docker compose -p warehouse-monitoring ps
-   ```
+При первом запуске задай `GRAFANA_ADMIN_PASSWORD` в локальном `.env`. При обновлении используй прежний пароль Grafana. Запусти стек под прежним именем проекта, если он уже создан.
 
-   Для входа в Grafana используй `admin` и значение `GRAFANA_ADMIN_PASSWORD`
-   из файла `~/monitoring/.env`. Сохраняй этот файл на сервере.
+```powershell
+docker compose -p warehouse-monitoring-local config --quiet
+docker compose -p warehouse-monitoring-local up -d
+docker compose -p warehouse-monitoring-local ps
+```
 
-5. В отдельном окне PowerShell открой SSH-туннель:
+Открой [Grafana](http://127.0.0.1:3001), войди как `admin`. На дашборде **Warehouse Slotting Backend** дождись `up = 1`. Метрики Linux-хоста проверяются отдельно на EC2.
 
-   ```powershell
-   ssh -i "$env:USERPROFILE\Downloads\warehouse-demo-ec2.pem" -N -L 127.0.0.1:3001:127.0.0.1:3001 ubuntu@13.60.208.166
-   ```
+## Метрики и логи на EC2
 
-   Открой [Grafana](http://127.0.0.1:3001) и выбери **Dashboards → Warehouse Slotting Backend**.
-   Выполни несколько запросов рекомендаций на демо-стенде и подожди два-три интервала сбора.
-   На дашборде должны быть доступны scrape `up = 1`, запросы, 5xx, p95, JVM heap и CPU процесса.
-   CPU самого EC2 доступен в **EC2 → Instances → Monitoring → CPU utilization**.
+Перенеси обновлённую папку `monitoring` на EC2, сохранив существующий `.env`. На сервере стандартные имена приложения уже заданы в Compose. При нестандартных именах укажи `WAREHOUSE_APP_PROJECT` и `WAREHOUSE_APP_NETWORK` в `.env`.
 
-Проверь, что публичный [путь Actuator](https://13.60.208.166/actuator/prometheus)
-возвращает 404 и порт 3001 в Security Group закрыт для внешних подключений.
-Порт Prometheus не опубликован на хосте. Сбор выполняется из Docker-сети `warehouse_frontend`.
+```bash
+cd ~/monitoring
+df -h /
+umask 077
+if [ ! -e .env ]; then
+  printf 'GRAFANA_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
+fi
+chmod 600 .env
+sudo docker compose -p warehouse-monitoring --profile linux-host config --quiet
+sudo docker compose -p warehouse-monitoring --profile linux-host up -d
+sudo docker compose -p warehouse-monitoring --profile linux-host ps
+```
+
+Открой SSH-туннель к порту Grafana `3001` и дашборд **Warehouse Host**. После нескольких интервалов сбора появятся загрузка CPU, использование памяти и корневого диска EC2. Grafana привязана к loopback. Остальные сервисы мониторинга доступны внутри сети Compose.
+
+Alloy читает stdout/stderr backend через Docker API. Доступ к Docker socket даёт широкие полномочия даже при bind mount `:ro`. Используй этот стек на доверенном Docker-хосте. Сбор ограничен метками проекта и сервиса backend. Loki хранит логи 72 часа.
+
+## Проверка поиска по логам
+
+Выполни расчёт рекомендации через UI. В Grafana открой **Explore → Warehouse Loki** и выбери **Last 15 minutes**:
+
+```logql
+{service="warehouse-backend"} | json | event="recommendation.calculation"
+```
+
+Скопируй `request_id` из записи и добавь фильтр `| request_id="<значение>"`. Для импорта CSV и подтверждения размещения подставь `csv_import.submission` и `placement.confirmation`. JSON разбирается во время запроса. `request_id` остаётся полем записи.
+
+## Проверка оповещения
+
+Правило срабатывает, если Prometheus не получает метрики backend в течение минуты. По умолчанию Alertmanager отправляет webhook в локальный `alert-receiver`, который показывает статусы `firing` и `resolved` в логах.
+
+На **локальном** стенде после появления `up = 1` перейди в корень проекта приложения и временно останови только backend:
+
+```powershell
+docker compose stop backend
+docker compose -f monitoring/docker-compose.yml -p warehouse-monitoring-local logs -f alert-receiver
+```
+
+После получения `firing` выйди из просмотра логов через Ctrl+C и запусти `docker compose start backend`. Повтори просмотр и дождись `resolved`. На каждый переход отведи до нескольких минут.
+
+Для внешней доставки задай `ALERT_WEBHOOK_URL_FILE` как абсолютный путь к локальному файлу с HTTPS URL получателя, который принимает JSON Alertmanager. Храни файл вне репозитория, обеспечь его чтение пользователем контейнера Alertmanager и пересоздай только сервис `alertmanager`. Внешняя доставка подтверждается получением уведомления на стороне получателя. Встроенный webhook подтверждает прохождение оповещения внутри стека.
 
 ## Внешний HTTPS-алерт AWS
 
@@ -69,8 +93,6 @@ Route 53 Health Checks и SNS в AWS-проекте. Перед создание
    Дождись статуса **ALARM** и письма, затем верни `/healthz` и проверь
    восстановление **Healthy**. Приложение при этой проверке продолжает работать.
 
-## Остановка мониторинга
+## Остановка
 
-Из `~/monitoring` выполни `sudo docker compose -p warehouse-monitoring stop`.
-Тома с настройками и историей сохранятся. Публичный алерт управляется отдельно
-через CloudWatch и Route 53.
+В папке `monitoring` выполни `docker compose -p <имя-проекта> --profile linux-host stop`. Данные сохранятся в томах.
