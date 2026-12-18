@@ -79,3 +79,10 @@
 .recommendation-capacity p {
   margin: 0.35rem 0;
 }
+.location-explanation {
+  display: block;
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #344054;
+}

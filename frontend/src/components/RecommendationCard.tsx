@@ -1,3 +1,4 @@
+import { locationExplanation } from './locationExplanation';
 import type { Recommendation, RecommendationStrategy } from '../types/api';
 import ScoreBreakdown from './ScoreBreakdown';
 import './RecommendationCard.css';
@@ -5,6 +6,9 @@ import './RecommendationCard.css';
 type Props = {
   item: Recommendation;
   strategy: RecommendationStrategy;
+  comparison?: Recommendation;
+  expiryDate?: string | null;
+  today?: string;
   selected: boolean;
   disabled: boolean;
   onSelect: () => void;
@@ -13,6 +17,9 @@ type Props = {
 export default function RecommendationCard({
   item,
   strategy,
+  comparison,
+  expiryDate,
+  today,
   selected,
   disabled,
   onSelect,
@@ -26,12 +33,7 @@ export default function RecommendationCard({
         : strategy === 'pick_frequency' && item.explanation.includes('distance to picking')
           ? 'Distance to picking'
           : 'Distance to picking/shipping';
-  const explanation =
-    strategy === 'nearest_feasible'
-      ? 'Suitable location ranked by shortest distance from receiving.'
-      : strategy === 'pick_frequency'
-        ? 'Suitable location ranked by ABC target-zone priority and outbound distance.'
-        : 'Suitable location ranked by the combined distance, classification, shelf-life and volume-fit scores.';
+  const explanation = locationExplanation(item, strategy, comparison, expiryDate, today);
   return (
     <div className={`recommendation-shell${selected ? ' is-selected' : ''}`}>
       <label className="recommendation">
@@ -57,7 +59,7 @@ export default function RecommendationCard({
               Weighted Score: <strong>{score.total.toFixed(3)}</strong>
             </span>
           )}
-          <small>{explanation}</small>
+          <span className="location-explanation">{explanation}</span>
         </span>
       </label>
       <div className="recommendation-detail">

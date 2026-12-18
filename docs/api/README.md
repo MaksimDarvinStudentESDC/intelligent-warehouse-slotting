@@ -264,6 +264,22 @@ Actual identifiers and values depend on database contents. A successful response
 | POST | `/api/classifications/run` | Execute ABC/XYZ classification |
 | POST | `/api/placements/confirm` | Confirm a putaway (operator) |
 | GET | `/api/warehouses/{warehouseId}/movements` | Filter and page movement history (operator, planner, manager) |
+| GET | `/api/products` | List active products in live warehouses |
+| PUT | `/api/batches/{batchId}` | Update a pending batch |
+| GET | `/api/warehouses/{warehouseId}/movements/filter-options` | List movement filter options |
+| GET | `/api/experiments` | List experiments |
+| POST | `/api/experiments` | Create and queue an experiment |
+| GET | `/api/experiments/{id}` | Get experiment and run statuses |
+| GET | `/api/experiments/{id}/results` | Get strategy metrics |
+| GET | `/api/experiments/{id}/comparison` | Compare validation results |
+| GET | `/api/warehouses/{warehouseId}/structure` | List storage zones and locations |
+| POST | `/api/warehouses/{warehouseId}/structure/zones` | Create storage zone |
+| PUT | `/api/warehouses/{warehouseId}/structure/zones/{id}` | Update storage zone |
+| POST | `/api/warehouses/{warehouseId}/structure/locations` | Create storage location |
+| PUT | `/api/warehouses/{warehouseId}/structure/locations/{id}` | Update storage location |
+| POST | `/api/imports/{type}` | Submit a CSV import |
+| GET | `/api/imports/{type}/{id}` | Read import progress and row errors |
+| GET | `/api/warehouses/{warehouseId}/violations` | List recorded hard-constraint rejections |
 
 Login is public. All other listed operations require a Bearer token. Product creation, editing, archiving and classification require planner; batch creation, constraint checks and recommendations require operator; warehouse lists allow operator, planner and manager. All five roles can access `/api/auth/me`. Unspecified endpoints are denied (except explicitly public documentation resources).
 

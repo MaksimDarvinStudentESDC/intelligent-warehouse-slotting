@@ -7,13 +7,13 @@ Source: BA_Maksim_Darvin.pdf, Appendix A, pp. 27–29; NFR1, NFR6, NFR7. Updated
 | US4.1 Must | RecommendationService, three strategies, topN 1–100, empty state and deterministic ranking; repeated requests previously checked | Default topN now read from settings; local p95 passed at 1,000 locations; largest final experiment size still to be confirmed |
 | US4.2 Must | WeightedScoreCalculator ABC/XYZ and distance curves; existing calculator/scenario tests, previously reported passing | Experimental KPI improvement not established |
 | US4.3 Must | Shelf-life urgency and outbound access tier; neutral factor for long shelf life; prior short-life and expiry scenarios | SI1 experimental measurement pending |
-| US4.4 Must | RecommendationCard and ScoreBreakdown; backend explanations and weighted contributions, three-decimal display | Formal SI3 and complete explanation coverage measurement pending |
+| US4.4 Must | RecommendationCard and ScoreBreakdown; backend explanations and weighted contributions, three-decimal display | SI2 reached 100% in MEDIUM validation. Human understanding awaits SI3. |
 | US4.5 Must | B1 receiving distance, B2 ABC tier and outbound distance, shared feasibility and interface, deterministic ties | Freeze zone boundaries in experiment protocol |
 | US4.6 Could | PostgreSQL default weights, validated by WeightedScoreConfig | Manager editing, versioned change workflow and reset not implemented |
-| US5.1 Must | Register then recommend on same screen; field validation and retry for existing batch | Product lookup remains numeric ID |
+| US5.1 Must | Register then recommend on same screen; field validation and retry for existing batch | Catalog dropdown passes the selected product ID |
 | US5.2 Must | All ranked cards show free and projected remaining capacity, inline explanations | Formal NFR6 usability assessment pending |
-| US5.3 Must | Transactional confirmation, locks, version check, constraints and conflict refresh | Real concurrent PostgreSQL and rollback acceptance tests pending; refresh operator-triggered; some conflict reasons generalized in UI |
-| US5.4 Should | Alternative feasible location can be selected | Mandatory reason and override history not implemented |
+| US5.3 Must | Transactional confirmation, locks, version check, constraints and conflict refresh | PostgreSQL concurrency passed, forced rollback remains unverified; refresh operator-triggered; some conflict reasons generalized in UI |
+| US5.4 Should | Alternative feasible location can be selected | Mandatory reason recorded in movement history |
 
 ## Manual evidence supplied during Stage 5
 

@@ -9,4 +9,4 @@
 | Testing | JUnit, Mockito, MockMvc, JaCoCo, Vitest, Playwright, axe |
 | CI | GitHub Actions |
 
-Testcontainers infrastructure and real PostgreSQL concurrency verification are deferred. No production deployment or new CI result is asserted by this document.
+Integration tests support Testcontainers or a dedicated PostgreSQL instance. The [verified run](../testing/evidence/p0-backend/README.md) used the latter.

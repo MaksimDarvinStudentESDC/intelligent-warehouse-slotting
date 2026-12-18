@@ -34,6 +34,7 @@ Allow means the security layer permits the request; business validation may stil
 | `PUT /api/products/{productId}` | Deny | Allow | Deny | Deny | Deny |
 | `POST /api/products/{productId}/archive` | Deny | Allow | Deny | Deny | Deny |
 | `POST /api/batches` | Allow | Deny | Deny | Deny | Deny |
+| `PUT /api/batches/{batchId}` | Allow | Deny | Deny | Deny | Deny |
 | `GET /api/warehouses/{warehouseId}/batches` | Allow | Allow | Allow | Deny | Deny |
 | `GET /api/warehouses/{warehouseId}/locations` | Allow | Allow | Allow | Deny | Deny |
 | `GET /api/constraints/batches/{batchId}/locations/{locationId}` | Allow | Deny | Deny | Deny | Deny |
@@ -41,6 +42,7 @@ Allow means the security layer permits the request; business validation may stil
 | `POST /api/classifications/run` | Deny | Allow | Deny | Deny | Deny |
 | `POST /api/placements/confirm` | Allow | Deny | Deny | Deny | Deny |
 | `GET /api/warehouses/{warehouseId}/movements` | Allow | Allow | Allow | Deny | Deny |
+| `GET /api/warehouses/{warehouseId}/movements/filter-options` | Allow | Allow | Allow | Deny | Deny |
 | `GET /api/warehouses/{warehouseId}/structure` | Deny | Deny | Allow | Deny | Deny |
 | `POST /api/warehouses/{warehouseId}/structure/{zones or locations}` | Deny | Deny | Allow | Deny | Deny |
 | `PUT /api/warehouses/{warehouseId}/structure/{zones or locations}/{id}` | Deny | Deny | Allow | Deny | Deny |
@@ -63,6 +65,7 @@ Swagger UI (`/swagger-ui.html`, `/swagger-ui/**`), `/v3/api-docs/**` and `/opena
 | `/violations` Constraint violations | Deny | Deny | Allow | Deny | Deny | Report filters and history |
 | `/movements` Movement history | Allow | Allow | Allow | Deny | Deny | Implemented |
 | `/import` Data import | Deny | Allow | Deny | Deny | Deny | CSV upload and progress |
+| `/products` Catalog | Deny | Allow | Deny | Deny | Deny | Create, edit and archive products |
 | `/classification` ABC/XYZ | Deny | Allow | Deny | Deny | Deny | Classification and results |
 | `/compare` Compare strategies | Deny | Allow | Allow | Allow | Deny | Experiment creation for Planner and Manager. Results for all three allowed roles |
 

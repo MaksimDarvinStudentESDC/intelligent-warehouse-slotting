@@ -27,7 +27,7 @@ Total S = w_distance D + w_class C + w_shelf_life E + w_density U. The response 
 
 ## Configuration
 
-`WeightedScoreConfigProvider` reads the default weighted_score row via `StrategyConfigRepository` once per nonempty ranking. V4 initial values: 0.35, 0.25, 0.25, 0.15; horizon 30 days. Java requires finite weights in [0,1], sum within 1e-9 of 1, positive horizon. Missing configuration fails. The API does not expose a configuration editing endpoint or select a frozen experiment configuration. If topN is omitted, RecommendationService reads top_n from the single active default configuration, for all strategies. Explicit topN overrides it. The initial value is 5; allowed range is 1–100. Missing or invalid default configuration fails. The frontend omits topN.
+`WeightedScoreConfigProvider` reads the default weighted_score row via `StrategyConfigRepository` once per nonempty ranking. V4 seeded the original weights. V9 activates W1 (distance 0.50, classification 0.20, expiry 0.15, utilization 0.15) with a 30-day horizon. Java requires finite weights in [0,1], sum within 1e-9 of 1, positive horizon. Missing configuration fails. The API does not expose a configuration editing endpoint or select a frozen experiment configuration. If topN is omitted, RecommendationService reads top_n from the single active default configuration, for all strategies. Explicit topN overrides it. The initial value is 5; allowed range is 1–100. Missing or invalid default configuration fails. The frontend omits topN.
 
 ## Evaluation context and expiry policy
 

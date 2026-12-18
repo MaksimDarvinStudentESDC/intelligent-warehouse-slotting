@@ -655,6 +655,11 @@ export default function ReceiveBatchPage() {
                     <RecommendationCard
                       key={item.locationId}
                       item={item}
+                      comparison={result.recommendations[item.rank === 1 ? 1 : 0]}
+                      expiryDate={
+                        activeBatch?.id === result.batchId ? activeBatch.expiryDate : undefined
+                      }
+                      today={today}
                       strategy={result.strategy}
                       selected={selection === item.locationId}
                       disabled={

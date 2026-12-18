@@ -18,7 +18,7 @@ flowchart TD
 
 `StockMovementService.history` is read-only transactional; validates filters and warehouse existence, delegates to a repository specification, maps DTOs and sorts by performedAt and ID descending. The API uses zero-based pagination.
 
-Transaction boundaries and locks are implemented; atomic rollback and concurrent capacity protection have not yet been established by real PostgreSQL integration tests. See [traceability](../requirements/placement-traceability.md).
+Two concurrent confirmations competed for a single location on PostgreSQL 17.5. One succeeded and one was rejected. See [placement evidence](../requirements/placement-traceability.md).
 
 ## Recommendation architecture
 

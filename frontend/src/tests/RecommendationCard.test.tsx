@@ -140,3 +140,79 @@ describe('RecommendationCard', () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Location-specific explanations', () => {
+  const best = { ...item, distanceMeters: 19, remainingVolumeDm3: 240 };
+  const next = {
+    ...item,
+    rank: 2,
+    locationId: 3,
+    locationCode: 'ST-03',
+    remainingVolumeDm3: 0,
+    scoreBreakdown: {
+      ...item.scoreBreakdown!,
+      distanceContribution: 0.4,
+      utilizationContribution: 0,
+      total: 0.775,
+    },
+  };
+  function show(
+    current: Recommendation,
+    other?: Recommendation,
+    expiry: string | null = '2026-03-31',
+    strategy: 'weighted_score' | 'nearest_feasible' | 'pick_frequency' = 'weighted_score',
+  ) {
+    const { container } = render(
+      <RecommendationCard
+        item={current}
+        comparison={other}
+        strategy={strategy}
+        today="2026-03-22"
+        expiryDate={expiry}
+        selected={false}
+        disabled={false}
+        onSelect={vi.fn()}
+      />,
+    );
+    return container.querySelector('.location-explanation')!.textContent!;
+  }
+  it('explains why a farther winner leads using contribution differences', () => {
+    const text = show(best, next);
+    expect(text).toContain('12 m farther than #2.');
+    expect(text).toContain('volume fit (+0.075)');
+    expect(text).toContain('Expires in 9 days.');
+    expect(text).toContain('240 dm³ free after placement.');
+    expect(screen.getByText('Score breakdown')).toBeTruthy();
+  });
+  it('compares an alternative with the leader and handles a full location', () => {
+    const text = show(next, best, null);
+    expect(text).toContain('12 m closer than #1.');
+    expect(text).toContain('No expiry date recorded.');
+    expect(text).toContain('uses all remaining volume');
+  });
+  it('does not invent a comparison or capacity when only one result is shown', () => {
+    const text = show(item, undefined, '2026-03-22');
+    expect(text).toContain('Expires today.');
+    expect(text).not.toMatch(/than #|dm³|advantage/);
+  });
+  it('reports ties without claiming a score advantage', () => {
+    const text = show(item, { ...next, scoreBreakdown: item.scoreBreakdown }, '2026-03-23');
+    expect(text).toContain('Same distance as #2.');
+    expect(text).toContain('same weighted score');
+    expect(text).toContain('Expires in 1 day.');
+  });
+  it.each(['nearest_feasible', 'pick_frequency'] as const)(
+    'does not assign weighted reasons to %s',
+    (strategy) => {
+      const text = show(
+        { ...best, explanation: 'target zone match', distanceMeters: 6.8 },
+        next,
+        null,
+        strategy,
+      );
+      expect(text).toContain('0.2 m closer than #2.');
+      expect(text).not.toContain('scoring advantage');
+      expect(text.includes('ABC target zone')).toBe(strategy === 'pick_frequency');
+    },
+  );
+});

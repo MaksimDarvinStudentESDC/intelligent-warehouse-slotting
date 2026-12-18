@@ -1,5 +1,3 @@
-# intelligent-warehouse-slotting
-
 # Intelligent Warehouse Slotting
 
 ## Project Overview
@@ -57,7 +55,10 @@ Remaining work includes complete warehouse/catalog management, reproducible simu
 
 ## Project Status
 
-The backend recommendation engine and placement workflow are implemented. The receiving frontend integrates all three strategies, explanations, capacity and confirmation. Local sequential performance testing passed at 1,000 locations after bulk compatibility optimization. Full experimental validation, concurrent PostgreSQL tests and remaining catalog/analytics workflows are pending.
+[Submission checklist](docs/submission.md) · [Backend test evidence](docs/testing/evidence/p0-backend/README.md) · [Access by role](docs/rbac.md)
+
+The receiving flow supports registration, editing of pending batches, ranked recommendations and placement with an override reason. MEDIUM validation covered 30 inputs and three strategies. W1 reduced mean putaway distance and relocation count in all three scenarios. Utilization was unchanged. Short-life accessibility lagged both baselines in S1 and S2. The BA experiment outcome is **Partially achieved**. LARGE has one completed comparison out of nine.
+
 
 ## Choose a launch mode
 
@@ -198,7 +199,7 @@ Open http://localhost:5173. The following accounts are for local testing.
 
 Demo accounts are available only in the database seeded by the loader. Existing development accounts are not required for a fresh installation.
 
-Import and strategy comparison pages remain placeholders. On a fresh seed, warehouse ID 1 has 42 locations; the free-space filter shows 41. Duplicate batch code `DEMO-SHELF-LONG` and an unknown product ID demonstrate readable error messages (`Batch code already exists` and `Product not found`). Use a unique batch code for successful receiving.
+Planners can import CSV files. Planners and managers can run experiments. Planners, managers and business managers can access comparison results. Use a unique batch code for each new receipt.
 
 ### Normal development environment
 
@@ -216,7 +217,7 @@ For Vite `ECONNREFUSED` / HTTP 500, check `Test-NetConnection localhost -Port 80
 
 From `frontend/`: `npm run lint`, `npm run format:check`, `npm run build`, `npm run test`. To apply formatting use `npm run format`. From `backend/`: `mvn clean verify`.
 
-Recorded regression: 232 backend tests and JaCoCo gates passed on 2026-12-01. The latest local frontend regression passed 40 Vitest tests, the production build and Prettier format check. ESLint reported zero errors and one accepted warning; dependency build warnings remain. The updated unknown-product message was manually verified on desktop and mobile against the isolated demo backend. The restored demo loader was successfully rerun on the existing seeded test database. All four CI jobs passed for commit `2f47809`; CI for the subsequent frontend and documentation changes is pending.
+Backend verification on 16 December 2026 passed 327 tests without skips and reached 86.37% line coverage. The PostgreSQL concurrency test passed. This result covers the backend. The frontend and deployment were not re-tested for this package.
 
 ## Getting Started and Documentation
 

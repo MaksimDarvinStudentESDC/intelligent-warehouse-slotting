@@ -2,7 +2,7 @@
 
 ## Scope
 
-This document describes the implemented authentication and authorization foundation for the Intelligent Warehouse Slotting Optimization System (API v0.1.0). It supports BA US8.1 and US8.2 and contributes to NFR4. Account administration (US8.3) is restricted to Admin and supports account creation, role assignment and deactivation. See [RBAC](rbac.md) for the current permission matrix and [API documentation](../api/README.md) for integration instructions.
+This document describes the implemented authentication and authorization foundation for the Intelligent Warehouse Slotting Optimization System (API v0.1.0). It supports BA US8.1 and US8.2 and contributes to NFR4. Account administration (US8.3) is restricted to Admin and supports account creation, role assignment and deactivation. See [RBAC](rbac.md) for the current permission matrix and [API documentation](api/README.md) for integration instructions.
 
 ## Components and trust boundaries
 
@@ -84,6 +84,6 @@ Local verification on 24 November 2026: 156 backend tests passed, 13 Vitest test
 - Use HTTPS outside local development; TLS termination is not configured by this authentication module.
 - Disable temporary Spring Security DEBUG logging before deployment; never log passwords, signing keys or Bearer tokens.
 - Restrict access to Swagger in non-local environments as appropriate.
-- Account management, refresh tokens, server-side token revocation, login rate limiting, MFA and key rotation workflows are not implemented in the current foundation.
+- Administrators can create accounts, assign roles and deactivate accounts. Refresh tokens, server-side token revocation, login rate limiting, MFA and key rotation workflows are not implemented in the current foundation.
 - Endpoint-level RBAC does not establish per-object or per-warehouse authorization. Reassess access boundaries as the application expands.
 - Revalidate security when adding new endpoints, especially placement confirmation, imports, experiments and account management.

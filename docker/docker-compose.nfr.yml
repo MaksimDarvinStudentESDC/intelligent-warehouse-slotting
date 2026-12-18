@@ -1,0 +1,11 @@
+# Overlay for docker/test-nfr-deployment.ps1 only. Requires Compose 2.24.4+.
+services:
+  postgres:
+    container_name: ${NFR_PROJECT:?Run the NFR script}-db
+    restart: "no"
+  backend:
+    restart: "no"
+  frontend:
+    restart: "no"
+    ports: !override
+      - "127.0.0.1:${NFR_PORT:?Run the NFR script}:8080"

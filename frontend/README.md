@@ -25,13 +25,13 @@ Before starting Vite, stop any running Compose frontend from the repository root
 
 - Readable API errors, including duplicate batch codes (409) and unknown products (404); other missing resources retain a generic message.
 
-## Remaining limitations
+- Product selection uses GET `/api/products`. Pending batches can be reopened and edited.
+- Selecting an alternative requires an override reason. Movement history retains the reason.
+- Import, experiment comparison and the latest experiment summary are available according to [role permissions](../docs/rbac.md).
 
-- Product selection uses a numeric ID until GET `/api/products` is implemented.
-- Override reason capture and audit linkage are not implemented. Selecting a different feasible location is supported.
-- Import and comparison routes remain placeholders. Experiment and KPI integration are pending.
-- Expiry equal to receiving date passes client validation but is rejected by registration on the backend.
-- Real concurrent PostgreSQL placement and formal usability/performance acceptance remain unverified.
+## Verification
+
+The [PostgreSQL test](../docs/testing/evidence/p0-backend/README.md) verified concurrent confirmation. SI3 and a fresh end-to-end deployment check remain open.
 
 ## Existing checks
 

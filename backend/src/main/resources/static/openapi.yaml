@@ -93,6 +93,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
   /api/admin/users:
     get:
+      operationId: listUsers
       tags: [Administration]
       summary: List user accounts
       security:
@@ -111,6 +112,7 @@ paths:
         '403':
           description: Admin role required
     post:
+      operationId: createUser
       tags: [Administration]
       summary: Create a user account
       security:
@@ -138,6 +140,7 @@ paths:
           description: Login already exists
   /api/admin/users/{id}/role:
     put:
+      operationId: assignUserRole
       tags: [Administration]
       summary: Assign a role to an account
       security:
@@ -178,6 +181,7 @@ paths:
           description: Admin cannot remove their own administrator role
   /api/admin/users/{id}/deactivate:
     post:
+      operationId: deactivateUser
       tags: [Administration]
       summary: Deactivate a user account
       security:
@@ -206,6 +210,7 @@ paths:
           description: Admin cannot deactivate their own account
   /api/products:
     get:
+      operationId: listActiveProducts
       tags:
       - Catalog
       responses:
@@ -301,6 +306,7 @@ paths:
       description: 'Allowed roles: planner.'
   /api/products/catalog:
     get:
+      operationId: getProductCatalog
       tags: [Catalog]
       summary: List active product details
       description: Requires PLANNER. Returns active products in the live warehouse.
@@ -328,6 +334,7 @@ paths:
         type: integer
         format: int64
     put:
+      operationId: updateProduct
       tags: [Catalog]
       summary: Update an active product
       description: Requires PLANNER. Omitted nullable fields are cleared.
@@ -365,6 +372,7 @@ paths:
         type: integer
         format: int64
     post:
+      operationId: archiveProduct
       tags: [Catalog]
       summary: Archive a product
       description: Requires PLANNER. Repeated requests return the archived product.
@@ -457,6 +465,52 @@ paths:
               expiryDate: '2027-02-20'
       operationId: createBatch
       description: 'Allowed roles: operator.'
+  /api/batches/{batchId}:
+    put:
+      tags: [Catalog]
+      operationId: updateBatch
+      summary: Update a pending batch
+      description: Operator only. Requires a live warehouse and AWAITING_PUTAWAY status. The product must belong to this warehouse. An archived product may only be retained. Expiry, when provided, must follow receiving. Volume and weight are recalculated.
+      parameters:
+      - name: batchId
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBatchRequest'
+      responses:
+        '200':
+          description: Update a pending batch succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchResponse'
+        '400':
+          description: Invalid fields, warehouse, product assignment, dates or calculated totals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpringBootErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Batch or product not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpringBootErrorResponse'
+        '409':
+          description: Duplicate batch code or batch no longer awaiting putaway.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpringBootErrorResponse'
   /api/warehouses/{warehouseId}/batches:
     get:
       tags:
@@ -778,11 +832,11 @@ paths:
                         classification: 0.5
                         expiry: 0.5
                         utilization: 1.0
-                        distanceContribution: 0.35
-                        classificationContribution: 0.125
-                        expiryContribution: 0.125
+                        distanceContribution: 0.50
+                        classificationContribution: 0.10
+                        expiryContribution: 0.075
                         utilizationContribution: 0.15
-                        total: 0.75
+                        total: 0.825
                         classificationMissing: true
                         expiryUnknown: true
                       locationVersion: 0
@@ -861,8 +915,8 @@ paths:
         REMAINING. Access tiers and destination distances depend on the product outbound flow (PICKING or SHIPPING).
         Target-tier locations are ranked first, followed by other feasible locations; within each group, ranking
         uses destination distance and then location ID. If ABC classification is missing, ranking uses destination
-        distance and location ID without a tier preference. The weighted_score strategy loads weights from the default PostgreSQL configuration (initially distance 35%, ABC/XYZ
-        classification 25%, expiry accessibility 25%, and volume fit 15%). Within a requested demand forecast horizon,
+        distance and location ID without a tier preference. The weighted_score strategy loads weights from the default PostgreSQL configuration (W1 after V9, distance 50%, ABC/XYZ
+        classification 20%, expiry accessibility 15%, and volume fit 15%). Within a requested demand forecast horizon,
         rising projected demand can shift up to 25% of the ABC/XYZ factor toward normalized proximity.
         Expiry accessibility combines destination distance
         and access tier according to remaining shelf life. All strategies reject batches expired before the evaluation date. For weighted_score, scoreBreakdown
@@ -917,6 +971,40 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403': &id004
           $ref: '#/components/responses/Forbidden'
+  /api/warehouses/{warehouseId}/movements/filter-options:
+    get:
+      tags: [Movements]
+      operationId: getMovementFilterOptions
+      summary: List movement filter options
+      description: Operator, planner or manager. Returns product and location choices for movement history in the selected warehouse.
+      parameters:
+      - name: warehouseId
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: List movement filter options succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MovementFilterOptions'
+        '400':
+          description: Malformed warehouse ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpringBootErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Warehouse not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpringBootErrorResponse'
   /api/warehouses/{warehouseId}/movements:
     get:
       tags:
@@ -982,6 +1070,7 @@ paths:
         '403': *id004
   /api/experiments:
     get:
+      operationId: listExperiments
       tags:
       - Experiments
       summary: List experiments
@@ -1001,6 +1090,7 @@ paths:
         '403':
           description: Access denied
     post:
+      operationId: createExperiment
       tags:
       - Experiments
       summary: Create and queue an experiment
@@ -1064,6 +1154,7 @@ paths:
           description: Access denied
   /api/experiments/{id}:
     get:
+      operationId: getExperiment
       tags:
       - Experiments
       summary: Get experiment and run statuses
@@ -1089,6 +1180,7 @@ paths:
           format: int64
   /api/experiments/{id}/results:
     get:
+      operationId: getExperimentResults
       tags:
       - Experiments
       summary: Get strategy metrics
@@ -1116,6 +1208,7 @@ paths:
           format: int64
   /api/experiments/{id}/comparison:
     get:
+      operationId: compareExperimentResults
       tags:
       - Experiments
       summary: Compare validation results
@@ -1141,6 +1234,7 @@ paths:
           format: int64
   /api/warehouses/{warehouseId}/structure:
     get:
+      operationId: getWarehouseStructure
       tags:
       - Warehouse
       parameters:
@@ -1177,6 +1271,7 @@ paths:
       - bearerAuth: []
   /api/warehouses/{warehouseId}/structure/zones:
     post:
+      operationId: createZone
       tags:
       - Warehouse
       parameters:
@@ -1221,6 +1316,7 @@ paths:
       - bearerAuth: []
   /api/warehouses/{warehouseId}/structure/zones/{id}:
     put:
+      operationId: updateZone
       tags:
       - Warehouse
       parameters:
@@ -1271,6 +1367,7 @@ paths:
       - bearerAuth: []
   /api/warehouses/{warehouseId}/structure/locations:
     post:
+      operationId: createLocation
       tags:
       - Warehouse
       parameters:
@@ -1315,6 +1412,7 @@ paths:
       - bearerAuth: []
   /api/warehouses/{warehouseId}/structure/locations/{id}:
     put:
+      operationId: updateLocation
       tags:
       - Warehouse
       parameters:
@@ -1366,6 +1464,7 @@ paths:
       - bearerAuth: []
   /api/imports/{type}:
     post:
+      operationId: submitImport
       tags:
       - Imports
       parameters:
@@ -1419,6 +1518,7 @@ paths:
       - bearerAuth: []
   /api/imports/{type}/{id}:
     get:
+      operationId: getImportProgress
       tags:
       - Imports
       parameters:
@@ -1460,6 +1560,7 @@ paths:
       - bearerAuth: []
   /api/warehouses/{warehouseId}/violations:
     get:
+      operationId: listConstraintViolations
       tags: [Constraints]
       summary: List recorded hard-constraint rejections
       description: Manager only. One row per reason recorded during rejected placement confirmation.
@@ -1955,6 +2056,33 @@ components:
       - batchCode
       - quantity
       - receivingDate
+    UpdateBatchRequest:
+      type: object
+      required: [productId, batchCode, quantity, receivingDate]
+      properties:
+        productId: {type: integer, format: int64, minimum: 1}
+        batchCode: {type: string, minLength: 1, maxLength: 64, pattern: '\S'}
+        quantity: {type: integer, format: int32, minimum: 1}
+        receivingDate: {type: string, format: date}
+        expiryDate: {type: string, format: date, nullable: true}
+    MovementFilterOption:
+      type: object
+      required: [id, label]
+      properties:
+        id: {type: integer, format: int64}
+        label: {type: string}
+    MovementFilterOptions:
+      type: object
+      required: [products, locations]
+      properties:
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/MovementFilterOption'
+        locations:
+          type: array
+          items:
+            $ref: '#/components/schemas/MovementFilterOption'
     BatchResponse:
       type: object
       properties:
@@ -1989,6 +2117,10 @@ components:
           - AWAITING_PUTAWAY
           - PLACED
           example: AWAITING_PUTAWAY
+        productName: {type: string}
+        productSku: {type: string}
+        productId: {type: integer, format: int64}
+        warehouseId: {type: integer, format: int64}
     LocationResponse:
       type: object
       properties:
