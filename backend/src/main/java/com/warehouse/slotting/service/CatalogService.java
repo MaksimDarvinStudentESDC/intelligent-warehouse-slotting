@@ -6,6 +6,7 @@ import com.warehouse.slotting.entity.*;
 import com.warehouse.slotting.dto.*;
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import org.postgresql.util.PSQLException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,12 +62,40 @@ public class CatalogService {
                      "Compatibility group not found in warehouse"));
  }
 
- @Transactional public BatchResponse createBatch(CreateBatchRequest q){
-  Product p=lockProduct(q.productId());
-  if(p.isArchived())throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT,"Archived product cannot receive batches");
-  if(q.expiryDate()!=null && !q.expiryDate().isAfter(q.receivingDate()))throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT,"Expiry date must be after receiving date");
-  if(batches.existsByWarehouseIdAndBatchCode(p.getWarehouse().getId(),q.batchCode()))throw new UseCaseException(UseCaseException.Kind.CONFLICT,"Batch code already exists in warehouse");
-  return BatchResponse.from(batches.saveAndFlush(new Batch(p,q.batchCode(),q.quantity(),q.receivingDate(),q.expiryDate())));
+ private static UseCaseException duplicateBatchCode() {
+     return new UseCaseException(UseCaseException.Kind.CONFLICT, "Batch code already exists in warehouse");
+ }
+
+ private static RuntimeException translateBatchViolation(DataIntegrityViolationException ex) {
+     // V1 creates an unnamed unique index. PostgreSQL reports its name independently of locale.
+     if (ex.getMostSpecificCause() instanceof PSQLException pg && "23505".equals(pg.getSQLState())) {
+         var detail = pg.getServerErrorMessage();
+         if (detail != null && "batches".equals(detail.getTable())
+                 && "batches_warehouse_id_batch_code_idx".equals(detail.getConstraint())) {
+             return duplicateBatchCode();
+         }
+     }
+     return ex;
+ }
+
+ @Transactional
+ public BatchResponse createBatch(CreateBatchRequest q) {
+     Product product = lockProduct(q.productId());
+     if (product.isArchived()) {
+         throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT, "Archived product cannot receive batches");
+     }
+     if (q.expiryDate() != null && !q.expiryDate().isAfter(q.receivingDate())) {
+         throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT, "Expiry date must be after receiving date");
+     }
+     if (batches.existsByWarehouseIdAndBatchCode(product.getWarehouse().getId(), q.batchCode())) {
+         throw duplicateBatchCode();
+     }
+     try {
+         return BatchResponse.from(batches.saveAndFlush(new Batch(product, q.batchCode(), q.quantity(),
+                 q.receivingDate(), q.expiryDate())));
+     } catch (DataIntegrityViolationException ex) {
+         throw translateBatchViolation(ex);
+     }
  }
  @Transactional
  public BatchResponse updateBatch(Long batchId, UpdateBatchRequest request) {
@@ -94,7 +123,7 @@ public class CatalogService {
 
      String code = request.batchCode().strip();
      if (batches.existsByWarehouseIdAndBatchCodeAndIdNot(warehouseId, code, batchId)) {
-         throw new UseCaseException(UseCaseException.Kind.CONFLICT, "Batch code already exists in warehouse");
+         throw duplicateBatchCode();
      }
      batch.updateDetails(product, code, request.quantity(), request.receivingDate(), request.expiryDate());
      BigDecimal limit = new BigDecimal("1000000000");
@@ -104,10 +133,7 @@ public class CatalogService {
      try {
          batches.flush();
      } catch (DataIntegrityViolationException ex) {
-         if (ex.getMostSpecificCause() instanceof SQLException sql && "23505".equals(sql.getSQLState())) {
-             throw new UseCaseException(UseCaseException.Kind.CONFLICT, "Batch code already exists in warehouse");
-         }
-         throw ex;
+         throw translateBatchViolation(ex);
      }
      return BatchResponse.from(batch);
  }

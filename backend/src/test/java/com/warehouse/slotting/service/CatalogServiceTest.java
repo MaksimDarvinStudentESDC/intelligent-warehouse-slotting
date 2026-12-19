@@ -18,6 +18,9 @@ import com.warehouse.slotting.repository.WarehouseRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -138,6 +141,30 @@ class CatalogServiceTest {
         verify(batches, never()).saveAndFlush(any(Batch.class));
     }
 
+    private DataIntegrityViolationException uniqueViolation(String index) {
+        var detail = new ServerErrorMessage("SERROR\0C23505\0Mduplicate\0tbatches\0n" + index + "\0\0");
+        return new DataIntegrityViolationException("flush", new PSQLException(detail));
+    }
+
+    @Test
+    void createBatch_mapsConcurrentCodeCollisionToConflict() {
+        when(products.findByIdForUpdate(1L)).thenReturn(Optional.of(product));
+        when(batches.saveAndFlush(any(Batch.class)))
+                .thenThrow(uniqueViolation("batches_warehouse_id_batch_code_idx"));
+        var error = assertThrows(UseCaseException.class, () -> service.createBatch(batchRequest("RACE", null)));
+        assertEquals(UseCaseException.Kind.CONFLICT, error.kind());
+        assertEquals("Batch code already exists in warehouse", error.getMessage());
+    }
+
+    @Test
+    void createBatch_doesNotMisreportOtherUniqueViolations() {
+        when(products.findByIdForUpdate(1L)).thenReturn(Optional.of(product));
+        var failure = uniqueViolation("uq_batches_arrival_seq");
+        when(batches.saveAndFlush(any(Batch.class))).thenThrow(failure);
+        assertSame(failure, assertThrows(DataIntegrityViolationException.class,
+                () -> service.createBatch(batchRequest("OTHER", null))));
+    }
+
     @Test
     void createBatch_rejectsDuplicateBatchCode() {
         when(products.findByIdForUpdate(1L)).thenReturn(Optional.of(product));
@@ -199,7 +226,7 @@ class CatalogServiceTest {
     @Test
     void updateMapsDuplicateSkuToConflict() {
         when(products.findByIdForUpdate(1L)).thenReturn(Optional.of(product));
-        doThrow(new org.springframework.dao.DataIntegrityViolationException("duplicate",
+        doThrow(new DataIntegrityViolationException("duplicate",
                 new java.sql.SQLException("unique warehouse and SKU", "23505"))).when(products).flush();
 
         var error = assertThrows(UseCaseException.class, () -> service.updateProduct(1L, updateRequest(300, null)));

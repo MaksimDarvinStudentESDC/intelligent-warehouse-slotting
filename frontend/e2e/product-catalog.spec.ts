@@ -1,6 +1,72 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from './auth-helper';
 
+test('planner creates a product, corrects a duplicate SKU and changes its group', async ({
+  page,
+}) => {
+  let catalog: Record<string, unknown>[] = [];
+  await page.route('**/api/products/catalog', (route) => route.fulfill({ json: catalog }));
+  await page.route('**/api/products', async (route) => {
+    const data = route.request().postDataJSON();
+    expect(route.request().method()).toBe('POST');
+    if (data.sku === 'TAKEN') {
+      await route.fulfill({ status: 409, json: { message: 'SKU already exists in warehouse' } });
+      return;
+    }
+    expect(data).toEqual({
+      warehouseId: 1,
+      sku: 'OAT-2',
+      name: 'Oats',
+      lengthMm: 250,
+      widthMm: 150,
+      heightMm: 300,
+      unitWeightKg: 2,
+      compatibilityGroupId: 9,
+      shelfLifeDays: null,
+      outboundFlow: 'PICKING',
+    });
+    const saved = { id: 24, sku: data.sku, name: data.name, unitWeightKg: 2, unitVolumeDm3: 11.25 };
+    catalog = [{ ...data, ...saved, archived: false }];
+    await route.fulfill({ status: 201, json: saved });
+  });
+  await page.route('**/api/products/24', async (route) => {
+    const data = route.request().postDataJSON();
+    expect(route.request().method()).toBe('PUT');
+    expect(data).not.toHaveProperty('warehouseId');
+    expect(data.compatibilityGroupId).toBe(10);
+    catalog = [{ ...catalog[0], ...data }];
+    await route.fulfill({ json: catalog[0] });
+  });
+  await signIn(page, '/products', 'planner');
+  await page.getByRole('button', { name: 'Add product' }).click();
+  await page.getByLabel('Warehouse ID').fill('1');
+  for (const [label, value] of Object.entries({
+    SKU: 'TAKEN',
+    'Product name': 'Oats',
+    'Length (mm)': '250',
+    'Width (mm)': '150',
+    'Height (mm)': '300',
+    'Unit weight (kg)': '2',
+  })) {
+    await page.getByLabel(label, { exact: true }).fill(value);
+  }
+  await expect(page.getByText('Unit volume (dm³): 11.25')).toBeVisible();
+  const group = page.getByLabel('Compatibility group ID', { exact: true });
+  await group.fill('9');
+  await page.getByRole('button', { name: 'Create product' }).click();
+  await expect(page.getByText('SKU already exists in warehouse')).toBeVisible();
+  await expect(group).toHaveValue('9');
+  await page.getByLabel('SKU', { exact: true }).fill('OAT-2');
+  await page.getByRole('button', { name: 'Create product' }).click();
+  await expect(page.getByText('OAT-2 created.')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit OAT-2' }).click();
+  await expect(group).toHaveValue('9');
+  await expect(page.getByLabel('Warehouse ID')).toHaveCount(0);
+  await group.fill('10');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('OAT-2 saved.')).toBeVisible();
+});
+
 test('planner edits and archives an active product', async ({ page }) => {
   let product = {
     id: 12,

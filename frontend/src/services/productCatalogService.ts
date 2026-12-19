@@ -26,3 +26,16 @@ export const updateCatalogProduct = (id: number, data: ProductDetailsInput) =>
 
 export const archiveCatalogProduct = (id: number) =>
   api<CatalogProduct>(`/products/${id}/archive`, { method: 'POST' });
+
+export async function createCatalogProduct(
+  warehouseId: number,
+  details: ProductDetailsInput,
+): Promise<CatalogProduct> {
+  const saved = await api<
+    Pick<CatalogProduct, 'id' | 'sku' | 'name' | 'unitVolumeDm3' | 'unitWeightKg'>
+  >('/products', {
+    method: 'POST',
+    body: JSON.stringify({ warehouseId, ...details }),
+  });
+  return { ...details, warehouseId, ...saved, archived: false };
+}

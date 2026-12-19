@@ -1,3 +1,4 @@
+import './ProductCatalogPage.css';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Alert from '../components/ui/Alert';
@@ -8,6 +9,7 @@ import Select from '../components/ui/Select';
 import { ApiError, apiErrorReason, describeApiError } from '../services/apiClient';
 import {
   archiveCatalogProduct,
+  createCatalogProduct,
   getProductCatalog,
   updateCatalogProduct,
   type CatalogProduct,
@@ -18,16 +20,24 @@ const catalogKey = ['product-catalog'];
 
 function ProductForm({
   product,
+  defaultWarehouseId,
   saving,
   onSave,
   onCancel,
 }: {
-  product: CatalogProduct;
+  product?: CatalogProduct;
+  defaultWarehouseId?: number;
   saving: boolean;
-  onSave: (details: ProductDetailsInput) => void;
+  onSave: (warehouseId: number, details: ProductDetailsInput) => void;
   onCancel: () => void;
 }) {
   const [validation, setValidation] = useState('');
+  const [dimensions, setDimensions] = useState({
+    lengthMm: product?.lengthMm ?? 0,
+    widthMm: product?.widthMm ?? 0,
+    heightMm: product?.heightMm ?? 0,
+  });
+  const volume = (dimensions.lengthMm * dimensions.widthMm * dimensions.heightMm) / 1_000_000;
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
@@ -48,13 +58,21 @@ function ProductForm({
       setValidation('The dimensions exceed the supported product volume.');
       return;
     }
+    const warehouseId = product?.warehouseId ?? Number(values.get('warehouseId'));
+    if (!Number.isSafeInteger(warehouseId) || warehouseId < 1) {
+      setValidation('Enter a valid warehouse ID.');
+      return;
+    }
     const compatibilityGroupId = optionalNumber('compatibilityGroupId');
-    if (compatibilityGroupId !== null && !Number.isSafeInteger(compatibilityGroupId)) {
+    if (
+      compatibilityGroupId !== null &&
+      (!Number.isSafeInteger(compatibilityGroupId) || compatibilityGroupId < 1)
+    ) {
       setValidation('Enter a valid compatibility group ID.');
       return;
     }
     setValidation('');
-    onSave({
+    onSave(warehouseId, {
       sku,
       name,
       lengthMm,
@@ -69,14 +87,25 @@ function ProductForm({
 
   return (
     <form onSubmit={submit}>
-      <h2>Edit product</h2>
+      <h2>{product ? 'Edit product' : 'Add product'}</h2>
       {validation && <Alert tone="error">{validation}</Alert>}
       <fieldset disabled={saving} className="catalog-fieldset" aria-label="Product details">
-        <Input label="SKU" name="sku" defaultValue={product.sku} required maxLength={64} />
+        {!product && (
+          <Input
+            label="Warehouse ID"
+            name="warehouseId"
+            type="number"
+            min={1}
+            step={1}
+            required
+            defaultValue={defaultWarehouseId}
+          />
+        )}
+        <Input label="SKU" name="sku" defaultValue={product?.sku} required maxLength={64} />
         <Input
           label="Product name"
           name="name"
-          defaultValue={product.name}
+          defaultValue={product?.name}
           required
           maxLength={255}
         />
@@ -91,7 +120,11 @@ function ProductForm({
             key={field}
             label={label}
             name={field}
-            defaultValue={product[field]}
+            defaultValue={product?.[field]}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              setDimensions((current) => ({ ...current, [field]: value }));
+            }}
             type="number"
             min={1}
             max={2147483647}
@@ -99,10 +132,13 @@ function ProductForm({
             required
           />
         ))}
+        <div className="ui-hint" aria-live="polite">
+          Unit volume (dm³): {volume > 0 && volume < 100_000_000 ? Number(volume.toFixed(6)) : '—'}
+        </div>
         <Input
           label="Unit weight (kg)"
           name="unitWeightKg"
-          defaultValue={product.unitWeightKg}
+          defaultValue={product?.unitWeightKg}
           type="number"
           min={0.001}
           max={9999999.999}
@@ -112,7 +148,7 @@ function ProductForm({
         <Input
           label="Compatibility group ID"
           name="compatibilityGroupId"
-          defaultValue={product.compatibilityGroupId ?? ''}
+          defaultValue={product?.compatibilityGroupId ?? ''}
           type="number"
           min={1}
           step={1}
@@ -120,7 +156,7 @@ function ProductForm({
         <Input
           label="Shelf life (days)"
           name="shelfLifeDays"
-          defaultValue={product.shelfLifeDays ?? ''}
+          defaultValue={product?.shelfLifeDays ?? ''}
           type="number"
           min={1}
           max={2147483647}
@@ -129,14 +165,14 @@ function ProductForm({
         <Select
           label="Outbound flow"
           name="outboundFlow"
-          defaultValue={product.outboundFlow}
+          defaultValue={product?.outboundFlow ?? 'PICKING'}
           options={[
             { value: 'PICKING', label: 'Picking' },
             { value: 'SHIPPING', label: 'Shipping' },
           ]}
         />
         <Button type="submit" loading={saving}>
-          Save changes
+          {product ? 'Save changes' : 'Create product'}
         </Button>{' '}
         <Button type="button" variant="secondary" onClick={onCancel}>
           Cancel
@@ -150,29 +186,44 @@ export default function ProductCatalogPage() {
   const queryClient = useQueryClient();
   const catalog = useQuery({ queryKey: catalogKey, queryFn: getProductCatalog });
   const [query, setQuery] = useState('');
-  const [action, setAction] = useState<{
-    type: 'edit' | 'archive';
-    product: CatalogProduct;
-  } | null>(null);
+  const [action, setAction] = useState<
+    { type: 'create' } | { type: 'edit' | 'archive'; product: CatalogProduct } | null
+  >(null);
   const actionPanel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (action) actionPanel.current?.focus();
   }, [action]);
   const [notice, setNotice] = useState('');
   const mutation = useMutation({
-    mutationFn: (command: { id: number; details?: ProductDetailsInput }) =>
-      command.details
+    mutationFn: (
+      command:
+        | { warehouseId: number; details: ProductDetailsInput }
+        | { id: number; details?: ProductDetailsInput },
+    ) => {
+      if ('warehouseId' in command)
+        return createCatalogProduct(command.warehouseId, command.details);
+      return command.details
         ? updateCatalogProduct(command.id, command.details)
-        : archiveCatalogProduct(command.id),
-    onSuccess: (product) => {
-      queryClient.setQueryData<CatalogProduct[]>(catalogKey, (previous) =>
-        previous?.flatMap((item) =>
+        : archiveCatalogProduct(command.id);
+    },
+    onSuccess: (product, command) => {
+      const created = 'warehouseId' in command;
+      if (created) setQuery('');
+      queryClient.setQueryData<CatalogProduct[]>(catalogKey, (previous) => {
+        if (created) return [product, ...(previous ?? []).filter((item) => item.id !== product.id)];
+        return previous?.flatMap((item) =>
           item.id !== product.id ? [item] : product.archived ? [] : [product],
-        ),
-      );
+        );
+      });
       void queryClient.invalidateQueries({ queryKey: catalogKey });
       void queryClient.invalidateQueries({ queryKey: ['active-products'] });
-      setNotice(product.archived ? `${product.sku} archived.` : `${product.sku} saved.`);
+      setNotice(
+        created
+          ? `${product.sku} created.`
+          : product.archived
+            ? `${product.sku} archived.`
+            : `${product.sku} saved.`,
+      );
       setAction(null);
     },
   });
@@ -195,7 +246,20 @@ export default function ProductCatalogPage() {
 
   return (
     <>
-      <h1>Products</h1>
+      <div className="catalog-heading">
+        <h1>Products</h1>
+        <Button
+          type="button"
+          disabled={action !== null}
+          onClick={() => {
+            mutation.reset();
+            setNotice('');
+            setAction({ type: 'create' });
+          }}
+        >
+          Add product
+        </Button>
+      </div>
       {notice && <Alert tone="success">{notice}</Alert>}
       {action && (
         <div ref={actionPanel} tabIndex={-1} aria-label="Product action" role="region">
@@ -209,13 +273,20 @@ export default function ProductCatalogPage() {
                   : problem.message}
               </Alert>
             )}
-            {action.type === 'edit' ? (
+            {action.type !== 'archive' ? (
               <ProductForm
-                key={action.product.id}
-                product={action.product}
+                key={action.type === 'create' ? 'create' : action.product.id}
+                product={action.type === 'create' ? undefined : action.product}
+                defaultWarehouseId={catalog.data?.[0]?.warehouseId}
                 saving={mutation.isPending}
                 onCancel={cancel}
-                onSave={(details) => mutation.mutate({ id: action.product.id, details })}
+                onSave={(warehouseId, details) =>
+                  mutation.mutate(
+                    action.type === 'create'
+                      ? { warehouseId, details }
+                      : { id: action.product.id, details },
+                  )
+                }
               />
             ) : (
               <section aria-labelledby="archive-product-heading">

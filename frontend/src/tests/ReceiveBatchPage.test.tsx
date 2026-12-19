@@ -57,7 +57,112 @@ beforeEach(() => {
   vi.mocked(getWarehouseBatches).mockResolvedValue([]);
   vi.mocked(getActiveProducts).mockResolvedValue([{ id: 1, sku: 'SKU-1', name: 'Test product' }]);
 });
+const duplicateReason = 'Batch code already exists in warehouse';
+const generatedCode = /^B-\d{8}-[A-HJ-NP-Z2-9]{6}$/;
+function codeField() {
+  return screen.getByRole('textbox', { name: /Batch code/i }) as HTMLInputElement;
+}
+
 describe('ReceiveBatchPage', () => {
+  it('retries only the generated code and ranks the accepted batch once', async () => {
+    createBatchMock
+      .mockRejectedValueOnce(new ApiError(409, JSON.stringify({ message: duplicateReason })))
+      .mockImplementationOnce(async (request) => ({
+        ...request,
+        id: 45,
+        volumeDm3: 1,
+        weightKg: 1,
+        status: 'AWAITING_PUTAWAY',
+      }));
+    recommendMock.mockResolvedValueOnce({
+      batchId: 45,
+      strategy: 'weighted_score',
+      feasibleCount: 0,
+      recommendations: [],
+    });
+    renderPage();
+    const original = codeField().value;
+    fireEvent.change(screen.getByLabelText('Product *'), { target: { value: '1' } });
+    submit();
+    await screen.findByText('No suitable storage locations');
+    expect(createBatchMock).toHaveBeenCalledTimes(2);
+    const [first, second] = createBatchMock.mock.calls.map(([request]) => request);
+    expect(first.batchCode).toBe(original);
+    expect(second.batchCode).not.toBe(original);
+    expect(second.batchCode).toMatch(generatedCode);
+    expect(second).toEqual({ ...first, batchCode: second.batchCode });
+    expect(screen.getByText(second.batchCode)).toBeTruthy();
+    expect(recommendMock).toHaveBeenCalledTimes(1);
+    expect(recommendMock.mock.calls[0][0].batchId).toBe(45);
+  });
+
+  it('stops after three replacements and keeps the last code visible', async () => {
+    for (let i = 0; i < 4; i++)
+      createBatchMock.mockRejectedValueOnce(new ApiError(409, duplicateReason));
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Product *'), { target: { value: '1' } });
+    submit();
+    await screen.findByText('Batch code already exists');
+    expect(createBatchMock).toHaveBeenCalledTimes(4);
+    expect(codeField().value).toBe(createBatchMock.mock.calls[3][0].batchCode);
+    expect(recommendMock).not.toHaveBeenCalled();
+  });
+
+  it('does not replace a manually typed code even when it matches the generator format', async () => {
+    createBatchMock.mockRejectedValueOnce(new ApiError(409, duplicateReason));
+    renderPage();
+    fillValidFields();
+    fireEvent.change(codeField(), { target: { value: 'B-20261219-A7K92F' } });
+    submit();
+    await screen.findByText('Batch code already exists');
+    expect(createBatchMock).toHaveBeenCalledTimes(1);
+    expect(codeField().value).toBe('B-20261219-A7K92F');
+  });
+
+  it.each([
+    new ApiError(409, 'OTHER_CONFLICT'),
+    new ApiError(500, duplicateReason),
+    new ApiError(0, 'offline'),
+  ])('does not retry unrelated errors (%s)', async (failure) => {
+    createBatchMock.mockRejectedValueOnce(failure);
+    renderPage();
+    const code = codeField().value;
+    fireEvent.change(screen.getByLabelText('Product *'), { target: { value: '1' } });
+    submit();
+    await screen.findByRole('alert');
+    expect(createBatchMock).toHaveBeenCalledTimes(1);
+    expect(codeField().value).toBe(code);
+    expect(recommendMock).not.toHaveBeenCalled();
+  });
+
+  it('prefills a stable code and submits it without manual entry', async () => {
+    createBatchMock.mockRejectedValueOnce(new Error('Network unavailable'));
+    renderPage();
+    const code = codeField().value;
+    expect(code).toMatch(generatedCode);
+    fireEvent.change(screen.getByRole('combobox', { name: /Product/i }), {
+      target: { value: '1' },
+    });
+    fireEvent.change(screen.getByRole('spinbutton', { name: /Quantity/i }), {
+      target: { value: '3' },
+    });
+    expect(codeField().value).toBe(code);
+    submit();
+    await waitFor(() => expect(createBatchMock).toHaveBeenCalledTimes(1));
+    expect(createBatchMock.mock.calls[0]?.[0].batchCode).toBe(code);
+    await waitFor(() => expect(codeField().disabled).toBe(false));
+    expect(codeField().value).toBe(code);
+  });
+
+  it('keeps the supplier code after validation errors', async () => {
+    renderPage();
+    fireEvent.change(codeField(), { target: { value: 'SUP-42' } });
+    submit();
+    await screen.findByText('Select a product.');
+    expect(codeField().value).toBe('SUP-42');
+    expect(createBatchMock).not.toHaveBeenCalled();
+  });
+
   it('shows the saved product and batch when continuing putaway', async () => {
     vi.mocked(getWarehouseBatches).mockResolvedValue([
       {
@@ -115,6 +220,7 @@ describe('ReceiveBatchPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Continue putaway for PENDING-42' }));
     await screen.findByText('No suitable storage locations');
     fireEvent.click(screen.getByRole('button', { name: 'Edit batch' }));
+    expect(codeField().value).toBe('PENDING-42');
     const quantity = screen.getByRole('spinbutton', { name: 'Quantity *' }) as HTMLInputElement;
     expect(quantity.value).toBe('5');
     fireEvent.change(quantity, { target: { value: '7' } });
@@ -201,6 +307,7 @@ describe('ReceiveBatchPage', () => {
 
   it('rejects an empty form without calling the backend', async () => {
     renderPage();
+    fireEvent.change(codeField(), { target: { value: '' } });
     fireEvent.change(screen.getByRole('spinbutton', { name: /Quantity/i }), {
       target: { value: '0' },
     });
@@ -241,9 +348,9 @@ describe('ReceiveBatchPage', () => {
     fillValidFields();
     submit();
     expect(await screen.findByText(/Batch #42 registered/i)).toBeTruthy();
+    expect(createBatchMock).toHaveBeenCalledTimes(1);
     expect(createBatchMock).toHaveBeenCalledWith(
       expect.objectContaining({ productId: 1, batchCode: 'BATCH-TEST-001', quantity: 5 }),
-      expect.anything(),
     );
     expect(recommendMock).toHaveBeenCalledWith(
       { batchId: 42, strategy: 'weighted_score' },
@@ -611,6 +718,7 @@ describe('ReceiveBatchPage', () => {
       placedAt: '2026-11-25T19:08:34Z',
     });
     renderPage();
+    const firstCode = codeField().value;
     fillValidFields();
     submit();
     await screen.findByRole('radio', { name: /ST-07/ });
@@ -626,9 +734,8 @@ describe('ReceiveBatchPage', () => {
     expect(screen.queryByRole('region', { name: 'Placement result' })).toBeNull();
     expect(screen.getByText('No recommendation yet')).toBeTruthy();
     expect((screen.getByRole('combobox', { name: /Product/ }) as HTMLSelectElement).value).toBe('');
-    expect((screen.getByRole('textbox', { name: /Batch code/ }) as HTMLInputElement).value).toBe(
-      '',
-    );
+    expect(codeField().value).toMatch(generatedCode);
+    expect(codeField().value).not.toBe(firstCode);
     expect((screen.getByRole('spinbutton', { name: /Quantity/ }) as HTMLInputElement).value).toBe(
       '1',
     );

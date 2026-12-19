@@ -20,7 +20,12 @@ import {
 } from '../services/batchService';
 import { ApiError, apiErrorReason, describeApiError } from '../services/apiClient';
 import { confirmPlacement } from '../services/placementService';
-import type { Batch, RecommendationResult, RecommendationStrategy } from '../types/api';
+import type {
+  Batch,
+  CreateBatch,
+  RecommendationResult,
+  RecommendationStrategy,
+} from '../types/api';
 
 const strategyLabels: Record<RecommendationStrategy, string> = {
   weighted_score: 'Optimized — Weighted Score',
@@ -79,7 +84,29 @@ function localToday(): string {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+const maxCodeRetries = 3;
+
+function generateBatchCode(date: string): string {
+  // 32 distinct symbols, excluding ambiguous I, O, 0 and 1.
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const random = crypto.getRandomValues(new Uint8Array(6));
+  const suffix = Array.from(random, (byte) => alphabet[byte % alphabet.length]).join('');
+  return `B-${date.replaceAll('-', '')}-${suffix}`;
+}
+
+function newBatchDefaults(): FormValues {
+  return {
+    productId: '',
+    batchCode: generateBatchCode(localToday()),
+    quantity: '1',
+    expiry: '',
+  };
+}
+
 export default function ReceiveBatchPage() {
+  const [initialBatch] = useState(newBatchDefaults);
+  const automaticCode = useRef<string | null>(initialBatch.batchCode);
+  const registering = useRef(false);
   const queryClient = useQueryClient();
   const [conflict, setConflict] = useState<{
     title: string;
@@ -119,7 +146,7 @@ export default function ReceiveBatchPage() {
   const refreshBatches = () => {
     void queryClient.invalidateQueries({ queryKey: ['warehouse-batches'] });
   };
-  const batchMutation = useMutation({ mutationFn: createBatch, onSuccess: refreshBatches });
+
   const editMutation = useMutation({ mutationFn: updateBatch, onSuccess: refreshBatches });
   const recommendationMutation = useMutation({ mutationFn: recommend });
   const placementMutation = useMutation({
@@ -148,10 +175,37 @@ export default function ReceiveBatchPage() {
     handleSubmit,
     reset,
     setFocus,
+    setValue,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(editing ? editSchema : schema),
-    defaultValues: { productId: '', batchCode: '', quantity: '1', expiry: '' },
+    defaultValues: initialBatch,
+  });
+
+  const batchMutation = useMutation({
+    retry: false,
+    onSuccess: refreshBatches,
+    mutationFn: async (request: CreateBatch) => {
+      let code = request.batchCode;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await createBatch({ ...request, batchCode: code });
+        } catch (cause) {
+          if (
+            !(cause instanceof ApiError) ||
+            cause.status !== 409 ||
+            apiErrorReason(cause.message) !== 'Batch code already exists in warehouse' ||
+            automaticCode.current !== code ||
+            attempt >= maxCodeRetries
+          )
+            throw cause;
+
+          code = generateBatchCode(request.receivingDate);
+          automaticCode.current = code;
+          setValue('batchCode', code);
+        }
+      }
+    },
   });
 
   const forecastDays =
@@ -205,6 +259,7 @@ export default function ReceiveBatchPage() {
 
   async function submit(values: FormValues) {
     if (
+      registering.current ||
       pending ||
       activeBatchId !== null ||
       placementMutation.isPending ||
@@ -224,6 +279,7 @@ export default function ReceiveBatchPage() {
       });
       return;
     }
+    registering.current = true;
     try {
       const batch = await batchMutation.mutateAsync({
         productId: Number(values.productId),
@@ -237,6 +293,8 @@ export default function ReceiveBatchPage() {
       await requestRecommendations(batch.id);
     } catch (cause) {
       setError(describeApiError(cause, 'Unable to register the batch.'));
+    } finally {
+      registering.current = false;
     }
   }
 
@@ -330,7 +388,9 @@ export default function ReceiveBatchPage() {
     setEditError(null);
     setStrategy('weighted_score');
     setForecastHorizon('');
-    reset();
+    const next = newBatchDefaults();
+    automaticCode.current = next.batchCode;
+    reset(next);
     // Focus after the disabled fieldset has been enabled again.
     requestAnimationFrame(() => setFocus('productId'));
   }
@@ -492,10 +552,19 @@ export default function ReceiveBatchPage() {
               <Input
                 id="code"
                 label="Batch code *"
-                placeholder="e.g. BATCH-2026-001"
+                hint={
+                  editing
+                    ? undefined
+                    : 'Generated automatically. You can enter the supplier’s batch code instead.'
+                }
+                autoComplete="off"
                 error={errors.batchCode?.message}
                 required
-                {...register('batchCode')}
+                {...register('batchCode', {
+                  onChange: () => {
+                    automaticCode.current = null;
+                  },
+                })}
               />
               <Input
                 id="quantity"
