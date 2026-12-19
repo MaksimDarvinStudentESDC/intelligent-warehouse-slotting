@@ -181,7 +181,23 @@ h3 {
   font-size: 14px;
   margin: 15px 0 8px;
 }
-.panel input:not([type='radio']) {
+.panel label:has(> input[type='checkbox'][name='active']) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 32px;
+  margin: 12px 0;
+  cursor: pointer;
+}
+.panel input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #0b6e80;
+  cursor: inherit;
+}
+.panel input:not([type='radio'], [type='checkbox']) {
   height: 46px;
   border: 1px solid #667085;
   border-radius: 8px;
