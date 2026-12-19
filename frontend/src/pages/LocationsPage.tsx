@@ -123,16 +123,12 @@ export default function LocationsPage({ canManage = false }: { canManage?: boole
             margin: '16px 0',
           }}
         >
-          <label
-            htmlFor="only-free-space"
-            style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
-          >
+          <label className="ui-label ui-check" htmlFor="only-free-space">
             <input
               id="only-free-space"
               type="checkbox"
               checked={onlyFreeSpace}
               onChange={(e) => setOnlyFreeSpace(e.target.checked)}
-              style={{ width: '18px', height: '18px', margin: 0, accentColor: '#0e7490' }}
             />
             Only cells with free space
           </label>

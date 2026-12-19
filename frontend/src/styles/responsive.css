@@ -43,12 +43,16 @@
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .columns {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .panel,
   .tile {
     min-width: 0;
+  }
+}
+
+/* Two columns need 662px inside the content area, excluding the sidebar and padding. */
+@media (max-width: 992px) {
+  .columns {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   }
 }
 

@@ -41,17 +41,21 @@ export default function ExperimentResultsTable({
   return (
     <section>
       <h2>Strategy results</h2>
-      <label htmlFor="experiment-scenario">Scenario / seed</label>
-      <select
-        className="ui-input"
-        id="experiment-scenario"
-        value={key}
-        onChange={(e) => setSelected(e.target.value)}
-      >
-        {keys.map((k) => (
-          <option key={k}>{k}</option>
-        ))}
-      </select>
+      <div className="ui-field">
+        <label className="ui-label" htmlFor="experiment-scenario">
+          Scenario / seed
+        </label>
+        <select
+          className="ui-input"
+          id="experiment-scenario"
+          value={key}
+          onChange={(e) => setSelected(e.target.value)}
+        >
+          {keys.map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
+      </div>
       <div className="experiment-scroll" role="region" aria-label="Scenario metrics" tabIndex={0}>
         <table>
           <thead>

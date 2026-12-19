@@ -175,35 +175,14 @@ h3 {
   display: flex;
   flex-direction: column;
 }
-.panel label:not(.recommendation) {
-  display: block;
-  font-weight: 600;
-  font-size: 14px;
-  margin: 15px 0 8px;
-}
-.panel label:has(> input[type='checkbox'][name='active']) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  min-height: 32px;
-  margin: 12px 0;
-  cursor: pointer;
-}
-.panel input[type='checkbox'] {
-  width: 18px;
-  height: 18px;
+.panel fieldset {
+  min-width: 0;
   margin: 0;
-  accent-color: #0b6e80;
-  cursor: inherit;
+  padding: 0;
+  border: 0;
 }
-.panel input:not([type='radio'], [type='checkbox']) {
-  height: 46px;
-  border: 1px solid #667085;
-  border-radius: 8px;
-  padding: 0 13px;
-  width: 100%;
-  background: white;
+.panel form > .ui-field + .ui-field {
+  margin-top: 0;
 }
 .panel input:focus-visible,
 button:focus-visible,
@@ -267,9 +246,6 @@ a:focus-visible {
 .recommendation.selected {
   border-color: #0b6e80;
   background: #f0f9fa;
-}
-.recommendation input {
-  margin-top: 3px;
 }
 .recommendation small {
   display: block;

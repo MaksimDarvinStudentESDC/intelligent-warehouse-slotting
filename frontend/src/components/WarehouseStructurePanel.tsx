@@ -218,8 +218,8 @@ export default function WarehouseStructurePanel({ warehouseId }: { warehouseId: 
                     defaultValue={location?.[key]}
                   />
                 ))}
-                <label>
-                  <input name="active" type="checkbox" defaultChecked={location?.active ?? true} />{' '}
+                <label className="ui-label ui-check">
+                  <input name="active" type="checkbox" defaultChecked={location?.active ?? true} />
                   Active
                 </label>
                 <div>

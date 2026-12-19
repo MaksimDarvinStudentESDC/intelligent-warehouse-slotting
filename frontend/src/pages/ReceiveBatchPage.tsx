@@ -537,24 +537,18 @@ export default function ReceiveBatchPage() {
                 </div>
               ) : (
                 <>
-                  <div className="field">
-                    <label htmlFor="recommendation-strategy">Recommendation strategy</label>
-                    <select
-                      id="recommendation-strategy"
-                      value={strategy}
-                      disabled={activeBatch !== null}
-                      onChange={(event) =>
-                        setStrategy(event.target.value as RecommendationStrategy)
-                      }
-                    >
-                      {Object.entries(strategyLabels).map(([code, label]) => (
-                        <option key={code} value={code}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                    <p className="hint">Choose a strategy before registering the batch.</p>
-                  </div>
+                  <Select
+                    id="recommendation-strategy"
+                    label="Recommendation strategy"
+                    hint="Choose a strategy before registering the batch."
+                    options={Object.entries(strategyLabels).map(([value, label]) => ({
+                      value,
+                      label,
+                    }))}
+                    value={strategy}
+                    disabled={activeBatch !== null}
+                    onChange={(event) => setStrategy(event.target.value as RecommendationStrategy)}
+                  />
                   {strategy === 'weighted_score' && (
                     <Input
                       id="recommendation-forecast"

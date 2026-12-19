@@ -3,10 +3,11 @@ import { forwardRef, type SelectHTMLAttributes } from 'react';
 type Props = SelectHTMLAttributes<HTMLSelectElement> & {
   label: string;
   error?: string;
+  hint?: string;
   options: { value: string; label: string }[];
 };
 const Select = forwardRef<HTMLSelectElement, Props>(function Select(
-  { label, error, options, id, className = '', ...props },
+  { label, error, hint, options, id, className = '', ...props },
   ref,
 ) {
   const selectId = id || props.name;
@@ -22,7 +23,10 @@ const Select = forwardRef<HTMLSelectElement, Props>(function Select(
         id={selectId}
         className={`ui-input ${className}`.trim()}
         aria-invalid={!!error}
-        aria-describedby={error ? `${selectId}-error` : undefined}
+        aria-describedby={
+          [hint && `${selectId}-hint`, error && `${selectId}-error`].filter(Boolean).join(' ') ||
+          undefined
+        }
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -30,6 +34,11 @@ const Select = forwardRef<HTMLSelectElement, Props>(function Select(
           </option>
         ))}
       </select>
+      {hint && (
+        <div className="ui-hint" id={`${selectId}-hint`}>
+          {hint}
+        </div>
+      )}
       {error && (
         <div className="ui-field-error" id={`${selectId}-error`} role="alert">
           {error}
