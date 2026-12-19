@@ -1,9 +1,0 @@
-apiVersion: 1
-
-datasources:
-  - name: Warehouse Loki
-    type: loki
-    uid: warehouse-loki
-    access: proxy
-    url: http://loki:3100
-    editable: false
