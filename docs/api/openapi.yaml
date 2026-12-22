@@ -1874,16 +1874,24 @@ components:
           type: string
     CreateProductRequest:
       type: object
+      description: Calculated unit volume must be below 100000000 dm3.
       properties:
         warehouseId:
           type: integer
           format: int64
+          minimum: 1
           example: 1
         sku:
           type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '\S'
           example: SKU-001
         name:
           type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
           example: Example product
         lengthMm:
           type: integer
@@ -1900,11 +1908,14 @@ components:
         unitWeightKg:
           type: number
           exclusiveMinimum: true
+          maximum: 9999999.999
+          multipleOf: 0.001
           example: 1.25
           minimum: 0
         compatibilityGroupId:
           type: integer
           format: int64
+          minimum: 1
           nullable: true
           example: null
         shelfLifeDays:
@@ -1929,14 +1940,19 @@ components:
       - outboundFlow
     UpdateProductRequest:
       type: object
+      description: Calculated unit volume must be below 100000000 dm3.
       properties:
         sku:
           type: string
+          minLength: 1
           maxLength: 64
+          pattern: '\S'
           example: SKU-001
         name:
           type: string
+          minLength: 1
           maxLength: 255
+          pattern: '\S'
           example: Example product
         lengthMm:
           type: integer
@@ -2030,13 +2046,18 @@ components:
           example: 1.25
     CreateBatchRequest:
       type: object
+      description: Calculated batch volume and weight, rounded to three decimal places, must be positive and below 1000000000 in their respective units.
       properties:
         productId:
           type: integer
           format: int64
+          minimum: 1
           example: 10
         batchCode:
           type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '\S'
           example: BATCH-001
         quantity:
           type: integer
@@ -2058,6 +2079,7 @@ components:
       - receivingDate
     UpdateBatchRequest:
       type: object
+      description: Calculated batch volume and weight, rounded to three decimal places, must be positive and below 1000000000 in their respective units.
       required: [productId, batchCode, quantity, receivingDate]
       properties:
         productId: {type: integer, format: int64, minimum: 1}

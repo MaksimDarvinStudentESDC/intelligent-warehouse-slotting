@@ -24,6 +24,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -83,6 +85,38 @@ class CatalogServiceTest {
         assertEquals("DEMO-002", saved.getSku());
         assertEquals(0, new BigDecimal("3.000000").compareTo(saved.getUnitVolumeDm3()));
         assertEquals(0, new BigDecimal("1.5").compareTo(saved.getUnitWeightKg()));
+    }
+
+    @Test
+    void createProduct_rejectsVolumeAtDatabaseLimitBeforeSaving() {
+        when(warehouses.findById(1L)).thenReturn(Optional.of(warehouse));
+        var request = new CreateProductRequest(1L, "TOO-LARGE", "Large product",
+                100_000, 100_000, 10_000, BigDecimal.ONE, null, null, OutboundFlow.PICKING);
+
+        var error = assertThrows(UseCaseException.class, () -> service.createProduct(request));
+        assertEquals(UseCaseException.Kind.INVALID_INPUT, error.kind());
+        assertEquals("Product volume exceeds the supported limit", error.getMessage());
+        verify(products, never()).saveAndFlush(any(Product.class));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "200, 200, 100, 1.500, 250000000, Batch volume or weight exceeds the supported limit",
+            "100, 100, 100, 10.000, 100000000, Batch volume or weight exceeds the supported limit",
+            "1, 1, 1, 1.000, 1, Batch volume and weight must remain positive after rounding"
+    })
+    void createBatch_rejectsUnrepresentableTotalsBeforeSaving(int length, int width, int height,
+                                                               BigDecimal weight, int quantity, String message) {
+        Product item = new Product(warehouse, "BOUNDARY", "Boundary product",
+                length, width, height, weight, null, null, OutboundFlow.PICKING);
+        when(products.findByIdForUpdate(1L)).thenReturn(Optional.of(item));
+        when(warehouse.getId()).thenReturn(1L);
+        var request = new CreateBatchRequest(1L, "BOUNDARY", quantity, LocalDate.of(2026, 12, 1), null);
+
+        var error = assertThrows(UseCaseException.class, () -> service.createBatch(request));
+        assertEquals(UseCaseException.Kind.INVALID_INPUT, error.kind());
+        assertEquals(message, error.getMessage());
+        verify(batches, never()).saveAndFlush(any(Batch.class));
     }
 
     @Test

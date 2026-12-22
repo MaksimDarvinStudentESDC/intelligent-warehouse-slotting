@@ -12,13 +12,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CatalogService {
+ private static final BigDecimal PRODUCT_VOLUME_LIMIT = new BigDecimal("100000000");
+ private static final BigDecimal BATCH_TOTAL_LIMIT = new BigDecimal("1000000000");
  private final WarehouseRepository warehouses;private final CompatibilityGroupRepository groups;private final ProductRepository products;private final BatchRepository batches;
  public CatalogService(WarehouseRepository warehouses,CompatibilityGroupRepository groups,ProductRepository products,BatchRepository batches){this.warehouses=warehouses;this.groups=groups;this.products=products;this.batches=batches;}
  @Transactional public ProductResponse createProduct(CreateProductRequest q){
   Warehouse w=warehouses.findById(q.warehouseId()).orElseThrow(()->new UseCaseException(UseCaseException.Kind.NOT_FOUND,"Warehouse not found"));
   if(products.existsByWarehouseIdAndSku(q.warehouseId(),q.sku()))throw new UseCaseException(UseCaseException.Kind.CONFLICT,"SKU already exists in warehouse");
   CompatibilityGroup group=resolveGroup(q.compatibilityGroupId(),q.warehouseId());
-  return ProductResponse.from(products.saveAndFlush(new Product(w,q.sku(),q.name(),q.lengthMm(),q.widthMm(),q.heightMm(),q.unitWeightKg(),group,q.shelfLifeDays(),q.outboundFlow())));
+  Product product = new Product(w,q.sku(),q.name(),q.lengthMm(),q.widthMm(),q.heightMm(),q.unitWeightKg(),group,q.shelfLifeDays(),q.outboundFlow());
+  validateProductVolume(product);
+  return ProductResponse.from(products.saveAndFlush(product));
  }
  @Transactional
  public ProductDetailsResponse updateProduct(Long productId, UpdateProductRequest request) {
@@ -30,9 +34,7 @@ public class CatalogService {
      CompatibilityGroup group = resolveGroup(request.compatibilityGroupId(), warehouseId);
      product.updateDetails(request.sku(), request.name(), request.lengthMm(), request.widthMm(),
              request.heightMm(), request.unitWeightKg(), group, request.shelfLifeDays(), request.outboundFlow());
-     if (product.getUnitVolumeDm3().compareTo(new BigDecimal("100000000")) >= 0) {
-         throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT, "Product volume exceeds the supported limit");
-     }
+     validateProductVolume(product);
      try {
          products.flush();
      } catch (DataIntegrityViolationException ex) {
@@ -49,6 +51,23 @@ public class CatalogService {
      Product product = lockProduct(productId);
      product.setArchived(true);
      return ProductDetailsResponse.from(product);
+ }
+
+ private static void validateProductVolume(Product product) {
+     if (product.getUnitVolumeDm3().compareTo(PRODUCT_VOLUME_LIMIT) >= 0) {
+         throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT, "Product volume exceeds the supported limit");
+     }
+ }
+
+ private static void validateBatchTotals(Batch batch) {
+     // Check the rounded values that will be stored in PostgreSQL numeric(12,3).
+     if (batch.getVolumeDm3().signum() <= 0 || batch.getWeightKg().signum() <= 0) {
+         throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT, "Batch volume and weight must remain positive after rounding");
+     }
+     if (batch.getVolumeDm3().compareTo(BATCH_TOTAL_LIMIT) >= 0
+             || batch.getWeightKg().compareTo(BATCH_TOTAL_LIMIT) >= 0) {
+         throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT, "Batch volume or weight exceeds the supported limit");
+     }
  }
 
  private Product lockProduct(Long productId) {
@@ -90,9 +109,10 @@ public class CatalogService {
      if (batches.existsByWarehouseIdAndBatchCode(product.getWarehouse().getId(), q.batchCode())) {
          throw duplicateBatchCode();
      }
+     Batch batch = new Batch(product, q.batchCode(), q.quantity(), q.receivingDate(), q.expiryDate());
+     validateBatchTotals(batch);
      try {
-         return BatchResponse.from(batches.saveAndFlush(new Batch(product, q.batchCode(), q.quantity(),
-                 q.receivingDate(), q.expiryDate())));
+         return BatchResponse.from(batches.saveAndFlush(batch));
      } catch (DataIntegrityViolationException ex) {
          throw translateBatchViolation(ex);
      }
@@ -126,10 +146,7 @@ public class CatalogService {
          throw duplicateBatchCode();
      }
      batch.updateDetails(product, code, request.quantity(), request.receivingDate(), request.expiryDate());
-     BigDecimal limit = new BigDecimal("1000000000");
-     if (batch.getVolumeDm3().compareTo(limit) >= 0 || batch.getWeightKg().compareTo(limit) >= 0) {
-         throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT, "Batch volume or weight exceeds the supported limit");
-     }
+     validateBatchTotals(batch);
      try {
          batches.flush();
      } catch (DataIntegrityViolationException ex) {
