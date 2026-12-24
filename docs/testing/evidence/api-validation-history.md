@@ -1,4 +1,4 @@
-# API Validation Results
+# API Validation Results — historical record
 
 **Project:** Intelligent Warehouse Slotting Optimization System  
 **Test date:** 2026-11-22  
@@ -312,4 +312,4 @@ Historical examples above are retained as historical evidence, not current contr
 
 ## 1 December 2026 — Stage 7
 
-Batch 37: 37 feasible locations, three recommendations per strategy with configured Top N 3, seven weighted recommendations with explicit override, five after restoration. Weighted ST-03 score 0.8013157894736841 remained unchanged. Boundary and Maven regression checks were reported passing. See [performance results](../testing/recommendation-performance.md). Earlier picking-distance descriptions of B1 are historical, not the current receiving-distance contract.
+Batch 37: 37 feasible locations, three recommendations per strategy with configured Top N 3, seven weighted recommendations with explicit override, five after restoration. Weighted ST-03 score 0.8013157894736841 remained unchanged. Boundary and Maven regression checks were reported passing. See [performance results](../recommendation-performance.md). Earlier picking-distance descriptions of B1 are historical, not the current receiving-distance contract.

@@ -18,9 +18,9 @@ flowchart TD
   I -->|201| J[Show receipt and update location data]
   I -->|Recoverable 409| K[Show reason and refresh same batch]
   K --> D
-  I -->|Already placed| L[Block repeat confirmation]
-  J --> M[Receive another batch]
-  M --> B
+  I -->|Already placed| X[Block repeat confirmation]
+  J --> Y[Receive another batch]
+  Y --> B
 ```
 
 If recommendation retrieval fails after registration, retry for the existing batch. A refreshed list requires explicit selection. The success receipt shows movement ID, batch ID, destination, status, total occupancy and time. Receive another batch resets the form and selection. No automatic placement retry is performed.

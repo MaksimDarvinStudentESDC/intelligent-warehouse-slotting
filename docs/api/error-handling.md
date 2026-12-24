@@ -140,5 +140,5 @@ properties match the response records.
 See the [API error handling verification evidence](../testing/evidence/api-error-handling/README.md),
 [API contract](openapi.yaml), [Getting Started](README.md) and
 [Integration Tutorial](integration-tutorial.md). The historical
-[API Validation Results](validation-results.md) describe their original test run;
+[API Validation Results](../testing/evidence/api-validation-history.md) describe their original test run;
 they are not evidence of this updated error contract.

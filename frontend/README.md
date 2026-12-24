@@ -11,7 +11,7 @@ npm run dev -- --port 5173 --strictPort
 
 Vite runs at http://localhost:5173 and proxies `/api` to http://localhost:8080. Set `VITE_API_PROXY_TARGET` for a different backend. Sign in with an active account. For the isolated demo, follow the [root quick start](../README.md) and set `$env:VITE_API_PROXY_TARGET = "http://localhost:8081"` before `npm run dev` in the same PowerShell session. Restart Vite after changing the target. For ECONNREFUSED, verify the backend is listening on the selected port.
 
-Before starting Vite, stop any running Compose frontend from the repository root (`docker compose stop frontend`). Vite uses strict port binding to prevent accidentally opening an older Docker frontend on port 5173. For the isolated demo, the backend must use port 8081 and PostgreSQL port 5434. If demo login fails but an older account works, check the active backend and database before changing credentials. See the [root troubleshooting guide](../README.md#troubleshooting-and-checks).
+Before starting Vite, stop any running Compose frontend from the repository root (`docker compose stop frontend`). Vite uses strict port binding to prevent accidentally opening an older Docker frontend on port 5173. For the isolated demo, the backend must use port 8081 and PostgreSQL port 5434. If demo login fails but an older account works, check the active backend and database before changing credentials. See the [local troubleshooting guide](../docs/development/local-setup.md#troubleshooting-and-checks).
 
 ## Implemented
 

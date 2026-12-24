@@ -1,10 +1,10 @@
-# Мониторинг Warehouse Slotting
+# Warehouse Slotting monitoring
 
-Стек запускается отдельно от приложения. Docker Compose сохраняет данные в именованных томах. При обновлении используй прежнее имя проекта мониторинга, чтобы подключить существующие тома и сохранить пароль Grafana.
+The monitoring stack runs separately from the application. Docker Compose stores data in named volumes. Reuse the same monitoring project name when updating to preserve existing volumes and the Grafana password.
 
-## Локальная проверка в Windows
+## Local verification on Windows
 
-Распакуй папку `monitoring` в корень репозитория и запусти из PowerShell. Если приложение поднято с явным именем Compose-проекта, используй то же имя во всех командах для приложения.
+Run the following from the repository root in PowerShell. If the application uses an explicit Compose project name, reuse that name in all application commands.
 
 ```powershell
 docker compose up -d --wait
@@ -14,7 +14,7 @@ $env:WAREHOUSE_APP_NETWORK = $app.networks.frontend.name
 Set-Location monitoring
 ```
 
-При первом запуске задай `GRAFANA_ADMIN_PASSWORD` в локальном `.env`. При обновлении используй прежний пароль Grafana. Запусти стек под прежним именем проекта, если он уже создан.
+For a new installation, set GRAFANA_ADMIN_PASSWORD in the local monitoring .env. Keep the existing Grafana password when updating. Start the stack under the existing project name if already created.
 
 ```powershell
 docker compose -p warehouse-monitoring-local config --quiet
@@ -22,15 +22,15 @@ docker compose -p warehouse-monitoring-local up -d
 docker compose -p warehouse-monitoring-local ps
 ```
 
-Открой [Grafana](http://127.0.0.1:3001), войди как `admin`. На дашборде **Warehouse Slotting Backend** дождись `up = 1`. Метрики Linux-хоста проверяются отдельно на EC2.
+Open [Grafana](http://127.0.0.1:3001), sign in as admin and wait for up = 1 in Warehouse Slotting Backend. Linux host metrics are verified separately on EC2.
 
 ## Tracing (Tempo)
 
 The monitoring stack also includes Warehouse Tempo, a private OTLP HTTP receiver and trace data source. See [distributed tracing](../docs/architecture/distributed-tracing.md) for sampling, local and EC2 verification, trace-to-log correlation, resource requirements and limitations. Preserve the existing monitoring project and volumes when updating.
 
-## Метрики и логи на EC2
+## Metrics and logs on EC2
 
-Перенеси обновлённую папку `monitoring` на EC2, сохранив существующий `.env`. На сервере стандартные имена приложения уже заданы в Compose. При нестандартных именах укажи `WAREHOUSE_APP_PROJECT` и `WAREHOUSE_APP_NETWORK` в `.env`.
+Update the monitoring directory on EC2 without replacing its existing .env. Compose defines the standard application names. Set WAREHOUSE_APP_PROJECT and WAREHOUSE_APP_NETWORK in .env if custom names are used.
 
 ```bash
 cd ~/monitoring
@@ -45,58 +45,44 @@ sudo docker compose -p warehouse-monitoring --profile linux-host up -d
 sudo docker compose -p warehouse-monitoring --profile linux-host ps
 ```
 
-Открой SSH-туннель к порту Grafana `3001` и дашборд **Warehouse Host**. После нескольких интервалов сбора появятся загрузка CPU, использование памяти и корневого диска EC2. Grafana привязана к loopback. Остальные сервисы мониторинга доступны внутри сети Compose.
+Open an SSH tunnel to Grafana port 3001 and the Warehouse Host dashboard. After several scrape intervals, CPU, memory and EC2 root-disk usage appear. Grafana binds to loopback; other monitoring services remain inside the Compose network.
 
-Alloy читает stdout/stderr backend через Docker API. Доступ к Docker socket даёт широкие полномочия даже при bind mount `:ro`. Используй этот стек на доверенном Docker-хосте. Сбор ограничен метками проекта и сервиса backend. Loki хранит логи 72 часа.
+Alloy reads backend stdout/stderr through the Docker API. Docker socket access grants broad privileges even with a :ro bind mount. Run the stack only on a trusted Docker host. Collection is filtered by backend project and service labels. Loki retains logs for 72 hours.
 
-## Проверка поиска по логам
+## Log search verification
 
-Выполни расчёт рекомендации через UI. В Grafana открой **Explore → Warehouse Loki** и выбери **Last 15 minutes**:
+Request recommendations in the UI. In Grafana open Explore → Warehouse Loki and select Last 15 minutes:
 
 ```logql
 {service="warehouse-backend"} | json | event="recommendation.calculation"
 ```
 
-Скопируй `request_id` из записи и добавь фильтр `| request_id="<значение>"`. Для импорта CSV и подтверждения размещения подставь `csv_import.submission` и `placement.confirmation`. JSON разбирается во время запроса. `request_id` остаётся полем записи.
+Copy request_id from a log entry and append the filter `| request_id="VALUE"`. For CSV import and placement confirmation use csv_import.submission and placement.confirmation respectively. JSON is parsed at query time; request_id remains a log record field.
 
-## Проверка оповещения
+## Alert verification
 
-Правило срабатывает, если Prometheus не получает метрики backend в течение минуты. По умолчанию Alertmanager отправляет webhook в локальный `alert-receiver`, который показывает статусы `firing` и `resolved` в логах.
+The rule fires when Prometheus cannot scrape backend metrics for one minute. By default Alertmanager sends a webhook to the local alert-receiver, which logs firing and resolved statuses.
 
-На **локальном** стенде после появления `up = 1` перейди в корень проекта приложения и временно останови только backend:
+On the **local** environment only, after up = 1 appears, switch to the application root and temporarily stop only the backend:
 
 ```powershell
 docker compose stop backend
 docker compose -f monitoring/docker-compose.yml -p warehouse-monitoring-local logs -f alert-receiver
 ```
 
-После получения `firing` выйди из просмотра логов через Ctrl+C и запусти `docker compose start backend`. Повтори просмотр и дождись `resolved`. На каждый переход отведи до нескольких минут.
+After firing appears, exit the log viewer with Ctrl+C and run docker compose start backend. Repeat the log query and wait for resolved. Allow several minutes for each transition.
 
-Для внешней доставки задай `ALERT_WEBHOOK_URL_FILE` как абсолютный путь к локальному файлу с HTTPS URL получателя, который принимает JSON Alertmanager. Храни файл вне репозитория, обеспечь его чтение пользователем контейнера Alertmanager и пересоздай только сервис `alertmanager`. Внешняя доставка подтверждается получением уведомления на стороне получателя. Встроенный webhook подтверждает прохождение оповещения внутри стека.
+For external delivery, set ALERT_WEBHOOK_URL_FILE to the absolute path of a local file containing the recipient HTTPS URL that accepts Alertmanager JSON. Store it outside the repository, ensure the Alertmanager container user can read it and recreate only alertmanager. Receipt at the destination verifies external delivery; the default webhook verifies internal alert propagation.
 
-## Внешний HTTPS-алерт AWS
+## External AWS HTTPS alert
 
-Выбран Route 53 Health Check с CloudWatch и SNS. Проверка выполняется вне EC2,
-поэтому она может обнаружить недоступность самого инстанса. Она проверяет маршрут
-Nginx → frontend по HTTPS. Доступность API контролируется отдельно через сбор
-Actuator и проверки после деплоя. Для этого шага требуется доступ к созданию
-Route 53 Health Checks и SNS в AWS-проекте. Перед созданием сверь
-[тарифы Health Checks](https://aws.amazon.com/route53/pricing/).
+The documented external check uses Route 53 Health Check with CloudWatch and SNS, outside EC2, so that instance unavailability can also be detected. It checks Nginx → frontend over HTTPS. API health is monitored separately through Actuator and post-deployment checks. AWS permissions are required; review [Health Check pricing](https://aws.amazon.com/route53/pricing/) before creating paid resources.
 
-1. В AWS Console открой **Route 53 → Health checks → Create health check**.
-2. Выбери **Endpoint**, **IP address**, протокол **HTTPS**, IP **13.60.208.166**,
-   порт **443**, путь **/healthz**. Оставь стандартный интервал и установи
-   **Failure threshold = 3**. Назови проверку `warehouse-demo-https`.
-3. Включи уведомление при переходе проверки в unhealthy. Выбери новый SNS topic
-   и введи свой email. Подтверди подписку письмом AWS. Если форма не предлагает
-   создание алерта, найди метрику `HealthCheckStatus` своей проверки в
-   **CloudWatch → Metrics → Route 53** в **US East (N. Virginia)** и создай
-   alarm на значение ниже 1 с уведомлением через SNS в том же регионе.
-4. Дождись **Healthy**. Для проверки одного уведомления временно замени
-   путь проверки на `/api/auth/me`. Этот маршрут возвращает 401 без входа.
-   Дождись статуса **ALARM** и письма, затем верни `/healthz` и проверь
-   восстановление **Healthy**. Приложение при этой проверке продолжает работать.
+1. In AWS Console open Route 53 → Health checks → Create health check.
+2. Select Endpoint, IP address, HTTPS, the current authorized demo endpoint's public IP, port 443 and path /healthz. Use the standard interval with failure threshold 3 and name warehouse-demo-https. Do not assume a historical public IP is still assigned.
+3. Configure an unhealthy notification through an SNS topic and confirmed email subscription. If the form has no alert option, find HealthCheckStatus under CloudWatch → Metrics → Route 53 in US East (N. Virginia), create an alarm for a value below 1 and notify SNS.
+4. Wait for Healthy. For a controlled notification check, temporarily set the health-check path to /api/auth/me (returns 401 without authentication), wait for ALARM and receipt, then restore /healthz and verify recovery to Healthy. The application remains running. Perform this check only with the intended demo health check and authorization.
 
-## Остановка
+## Stop
 
-В папке `monitoring` выполни `docker compose -p <имя-проекта> --profile linux-host stop`. Данные сохранятся в томах.
+In monitoring/, run `docker compose -p PROJECT_NAME --profile linux-host stop` using the existing project name. Data remains in the volumes.

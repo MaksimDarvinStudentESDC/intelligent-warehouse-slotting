@@ -1,38 +1,38 @@
-# NFR11 и NFR5 · проверка на локальном Docker Desktop
+# NFR11 and NFR5 — isolated Docker Desktop verification
 
-Запускайте из корня проекта в новой вкладке PowerShell 5.1 или 7 с Docker Desktop в режиме Linux containers, Compose 2.24.4 или новее. Используйте локальный контекст Docker Desktop без переменных подключения к удалённому демону или отдельному сборщику. Первая сборка требует доступа к реестру образов, Maven Central и npm. Не запускайте нагрузочную сборку во время показа на том же ноутбуке.
+Run from the repository root in a new PowerShell 5.1 or 7 session with local Docker Desktop (Linux containers, Compose 2.24.4+). Use the local Docker context without remote daemon or separate builder connection variables. Initial builds require registry, Maven Central and npm access. Do not run a resource-intensive build during a defense demonstration on the same laptop.
 
-## Запуск
+## Run
 
-Распакуйте дополнение рядом с существующим docker-compose.yml. Убедитесь, что в папке docker появился скрытый файл .env.nfr.example. Он содержит только общедоступные настройки. Не копируйте в него секреты. Изменять основной .env, запускать скрипты подготовки показа или останавливать имеющиеся контейнеры не требуется.
+Ensure `docker/.env.nfr.example` and `docker/docker-compose.nfr.yml` are present. The template contains public configuration only; never copy real secrets into it. No change to the main .env, demo setup or running containers is required.
 
-Проверка конфигурации без сборки и запуска
+Check configuration without building or starting:
 
 ```powershell
 powershell.exe -NoProfile -File .\docker\test-nfr-deployment.ps1 -CheckOnly
 ```
 
-Полный тест одной командой, включая повторную проверку изоляции
+Full verification, including isolation checks:
 
 ```powershell
 powershell.exe -NoProfile -File .\docker\test-nfr-deployment.ps1
 ```
 
-Для PowerShell 7 используйте pwsh вместо powershell.exe. Если Windows блокирует скачанный файл, сначала просмотрите скрипт. После проверки можно применить Unblock-File только к этому файлу. Если 5175 занят, укажите свободный порт через -Port 5176. Параметр -TimeoutSeconds 600 увеличивает ожидание готовности сервисов. Время скачивания и сборки может быть дольше.
+Use `pwsh` instead of `powershell.exe` for PowerShell 7. If Windows blocks the downloaded script, review it first, then use Unblock-File only on that script. If 5175 is occupied, use `-Port 5176`; `-TimeoutSeconds 600` increases readiness waiting time. Downloads and builds can take longer.
 
-## Изоляция
+## Isolation
 
-- Основной Compose и дополнение docker-compose.nfr.yml объединяются с явными путями и уникальным проектом warehouse-nfr-test-<id>. Не запускайте дополнение вручную. Используется тот же исходный код и те же Dockerfile. Изменены имя контейнера БД, теги образов, порт и политика автоматического перезапуска. Последняя отключена для выявления ошибок запуска.
-- Проверяется локальная точка подключения, отсутствие совпадающих ресурсов и проектных меток, структура итогового Compose, адрес JDBC, внутренние сети, том и единственный опубликованный порт на 127.0.0.1. Порт 5173 не наследуется. Для каждого запуска генерируются новые пароли и JWT-ключ. Скрипт не сохраняет их в отчёт.
-- При запуске, включая ошибку после начала сборки, скрипт пытается остановить и удалить только этот проект. Для удаления именованного тома проверяются обе метки Compose и применяется точное имя. Общая очистка Docker не выполняется. Теги образов и кэш остаются локально. При аварийном завершении процесса возможны остаточные ресурсы. Не используйте глобальную очистку. Найдите только идентификатор из первой строки отчёта в Docker Desktop и проверьте владельца до ручного удаления.
-- Не запускайте скрипт из изменённого недоверенного проекта. Локальная сборка расходует дисковое пространство, память и CPU. Для проверки не нужны Git push, AWS, SSH и доступ к презентационной БД.
+- The runner combines the main Compose file and NFR overlay using explicit paths and a unique project, `warehouse-nfr-test-<id>`. Do not launch the overlay manually. The source and Dockerfiles are shared; database container name, image tags, port and restart policy differ. Restart is disabled to expose startup failures.
+- It checks local Docker connectivity, collisions and project labels, the effective Compose model, JDBC address, internal networks, volume and the only published loopback port. Port 5173 is not inherited. Each run generates new passwords and a JWT secret, which are not written to reports.
+- Cleanup attempts to stop and remove only the test project, including after a build failure. Named-volume deletion checks both Compose ownership labels and uses the exact volume name. Global cleanup is not performed; image tags and cache remain. After abnormal interruption, inspect only resources matching the ID recorded at the start of the report and verify ownership before manual removal.
+- Run only trusted source. The build uses disk, memory and CPU; Git push, AWS, SSH and the defense database are not needed.
 
-## Критерии и отчёт
+## Acceptance and reporting
 
-1. NFR11. Один вызов Compose up с полной сборкой на новом томе должен завершиться с готовыми сервисами. Проверяются HTML приложения, OpenAPI внутри backend, роли БД, шесть основных таблиц, точная последовательность V1–V9, отсутствие ошибок миграций и единственный активный W1. Измеряется время с начала сборки до завершения проверок. Этот тест рассчитан на текущую версию из девяти миграций.
-2. Начальный вход. На чистом складе пользователей нет. Отчёт фиксирует это до создания контрольных данных. Успех инфраструктурной проверки не означает, что оператор уже может войти без подготовки аккаунта. Если для сдачи требуется вход сразу после запуска, остаётся задача безопасной первичной инициализации учётной записи.
-3. Только после проверки NFR11 скрипт создаёт временного оператора с хешем BCrypt через pgcrypto и контрольный склад в warehouse_slotting_nfr. Вход и проверка текущего пользователя идут через Nginx.
-4. NFR5. После Compose stop запускаются те же контейнеры через up --no-build --no-recreate --wait. Отсчёт начинается после остановки. Повторно проверяются готовность сервисов, вход, идентификаторы и количество контрольных записей, состояние миграций. Отдельного порога в секундах BA не задаёт. Доступность во время самой защиты проверяется отдельно.
-5. Сохраните локальный файл docker/nfr-reports/warehouse-nfr-test-<id>.txt с обеими строками PASS NFR11 и PASS NFR5 и результатом очистки. Отчёт CheckOnly не является доказательством запуска. При FAIL смотрите последний этап и консоль. Не публикуйте полный вывод Docker inspect, docker compose config или переменные окружения.
+1. NFR11: a single Compose up with a full build and a fresh volume must reach ready services. Checks cover application HTML, backend OpenAPI, database roles, six core tables, exact V1–V9 sequence, migration success and the sole active W1 profile. Timing starts at build initiation and ends after verification.
+2. First login: a fresh warehouse has no users. The report records this before creating control data. Infrastructure success does not imply immediate operator login without provisioning.
+3. After the NFR11 check, the script creates a temporary operator with a BCrypt hash using pgcrypto and a control warehouse in warehouse_slotting_nfr. Login and current-user checks go through Nginx.
+4. NFR5: after Compose stop, restart the same containers using `up --no-build --no-recreate --wait`. Timing begins after stop. Verify health, login, identifiers, control-record counts and migration status. BA specifies no separate restart threshold in seconds; defense availability is checked separately.
+5. Preserve the local `docker/nfr-reports/warehouse-nfr-test-<id>.txt` with PASS NFR11, PASS NFR5 and cleanup result. CheckOnly is not startup evidence. On FAIL, examine the last step and console. Do not publish complete Docker inspect/config output or environment variables.
 
-Из папки docker используйте путь .\test-nfr-deployment.ps1 с теми же параметрами. Вложенная папка docker/docker не нужна. Файл docker/.gitignore разрешает добавить шаблон настроек в Git и исключает локальные отчёты.
+When executing from `docker/`, use `.	est-nfr-deployment.ps1` with the same parameters. Local reports are ignored by Git. Keep curated evidence separately after reviewing it for confidential data.

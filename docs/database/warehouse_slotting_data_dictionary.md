@@ -1,6 +1,6 @@
 # Data Dictionary: Intelligent Warehouse Slotting Optimization System
 
-PostgreSQL schema v3.2.1. Tables, enums, indexes and foreign keys come from the DBML; CHECK rules, partial unique indexes, triggers, functions and views from the constraints SQL.
+The original design dictionary described PostgreSQL schema v3.2.1. This Markdown reference includes the later V5–V9 changes. The Flyway SQL files are authoritative; the accompanying spreadsheet and ER diagram retain their earlier design scope.
 
 ## Tables
 
@@ -27,6 +27,7 @@ PostgreSQL schema v3.2.1. Tables, enums, indexes and foreign keys come from the 
 | 19 | `sim_runs` | E6 Experiments | Runs of a scenario: status, validity and the simulator version. | E6; US6.1; NFR8 |
 | 20 | `sim_operations` | E6 Experiments | Raw simulated operations (putaway, relocation, rejection) of each strategy in a run. The data behind KPI1 and KPI2. | E6; US6.5 |
 | 21 | `sim_run_metrics` | E6 Experiments | Metric values per run, strategy and checkpoint: KPI1-KPI4, SI1, SI2, rejections and run time. | E6; US6.2, US6.3 |
+| 22 | `constraint_violations` | E3 Constraints | Snapshot of rejected constraint checks for reporting, introduced in V6. | E3; US3.1 |
 
 ## Columns
 
@@ -169,7 +170,7 @@ Audit of live putaways and relocations, including operator overrides. Simulated 
 | `movement_type` | movement_type | no |  |  | putaway, relocation or import. Values: putaway, relocation, import. |
 | `recommendation_item_id` | bigint | yes |  | FK -> recommendation_items.(id, warehouse_id) [composite] | Recommended item that was confirmed; NULL for overrides and imports. |
 | `is_override` | boolean | no | false |  | True when the operator chose a location other than the recommended ones. |
-| `override_reason` | text | yes |  |  | Mandatory, non-empty reason when is_override is true (US5.4). |
+| `override_reason` | text | yes |  |  | Required for new overrides under V8; older V7 movements may have no reason (US5.4). |
 | `performed_by` | bigint | yes |  | FK -> users.id | User who confirmed the movement. |
 | `performed_at` | timestamptz | no | now() |  | Time of the movement. |
 
@@ -186,11 +187,31 @@ CSV import jobs with progress counters and row-level errors.
 | `status` | job_status | no | pending |  | pending, running, completed or failed. Values: pending, running, completed, failed. |
 | `total_rows` | integer | no | 0 |  | Rows in the file. |
 | `imported_rows` | integer | no | 0 |  | Rows imported successfully. |
-| `error_rows` | integer | no | 0 |  | Rows rejected; imported_rows + error_rows never exceeds total_rows. |
+| `error_rows` | integer | no | 0 |  | Rows rejected; counts including skipped rows must not exceed total rows. |
+| `skipped_rows` | integer | no | 0 |  | Rows skipped (V5). |
+| `failure_reason` | text | yes |  |  | Job-level failure description (V5). |
 | `errors` | jsonb | yes |  |  | Row-level errors (row number and reason), JSON. |
 | `created_by` | bigint | yes |  | FK -> users.id | User who started the import. |
 | `started_at` | timestamptz | yes |  |  | Start time. |
 | `finished_at` | timestamptz | yes |  |  | Finish time. |
+
+### `constraint_violations`
+
+V6 stores identifiers and codes as snapshots, without foreign keys, so later catalog changes do not erase the meaning of recorded violations.
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | bigint | no | identity | PK | Record identifier |
+| `warehouse_id` | bigint | no | | | Warehouse identifier snapshot |
+| `batch_id` | bigint | no | | | Batch identifier snapshot |
+| `batch_code` | text | no | | | Batch code snapshot |
+| `location_id` | bigint | no | | | Location identifier snapshot |
+| `location_code` | text | no | | | Location code snapshot |
+| `category` | text | no | | | Constraint category |
+| `reason` | text | no | | | Rejection reason |
+| `occurred_at` | timestamptz | no | | | Event time |
+
+Indexes: `constraint_violations_warehouse_period` (warehouse_id, occurred_at DESC, id DESC) and `constraint_violations_warehouse_category_period` (warehouse_id, category, occurred_at DESC, id DESC).
 
 ### `users`
 
@@ -201,7 +222,7 @@ System users with roles. Erasure on request is done by anonymization (anonymize_
 | `id` | bigint | no |  | PK | Surrogate primary key (identity). |
 | `login` | varchar(64) | no |  | UNIQUE (case-insensitive, lower(login)) | Login, unique case-insensitively. |
 | `full_name` | varchar(128) | no |  |  | Full name (replaced by "anonymized" after erasure). |
-| `password_hash` | varchar(255) | no |  |  | Password hash (sized for Argon2); never a plain password (NFR4). |
+| `password_hash` | varchar(255) | no |  |  | BCrypt password hash in the current application; never a plain password (NFR4). |
 | `role` | user_role | no |  |  | operator, manager, planner, business_manager or admin. Values: operator, manager, planner, business_manager, admin. |
 | `is_active` | boolean | no | true |  | Inactive users cannot log in. |
 | `anonymized_at` | timestamptz | yes |  |  | Set by anonymize_user(); the row stays so the audit trail keeps its integrity. |
@@ -512,6 +533,7 @@ Metric values per run, strategy and checkpoint: KPI1-KPI4, SI1, SI2, rejections 
 | `experiments` | `chk_experiments_pinned_codes` | Slots hold the right strategies: B1 = nearest_feasible, B2 = pick_frequency, optimized = weighted_score. | US4.5, US6.1 |
 | `experiments` | `chk_experiments_threshold` | Evaluation threshold, if set, is greater than 0. | SI1, KPI2 |
 | `import_jobs` | `chk_import_counts` | Counters are not negative and imported_rows + error_rows <= total_rows. | US1.7 |
+| `import_jobs` | `chk_import_skipped_rows` | V5: skipped_rows >= 0 and imported_rows + skipped_rows + error_rows <= total_rows. | US1.7 |
 | `locations` | `chk_locations_distances` | The three distances are not negative. | US1.1, KPI1 |
 | `locations` | `chk_locations_in_storage_zone` | A location always sits in a storage zone (zone_type = storage). | US1.1, AC4 |
 | `locations` | `chk_locations_occupancy` | Occupancy is not negative and never above capacity or maximum load. | US1.5, NFR7 |
@@ -527,7 +549,7 @@ Metric values per run, strategy and checkpoint: KPI1-KPI4, SI1, SI2, rejections 
 | `sim_operations` | `chk_sim_ops_shape` | Field combinations per operation: putaway = no source, target and distance; relocation = source, different target, checkpoint, no distance; rejected = no source, no target, no distance. | US6.5 |
 | `sim_run_metrics` | `chk_sim_metrics_checkpoint` | checkpoint_no >= -1 (-1 = final value). | US6.2 |
 | `sim_runs` | `chk_sim_runs_completed` | A completed run has a finish time and a validity flag. | US6.1, KPI4 |
-| `stock_movements` | `chk_movements_override_reason` | An override must have a non-empty reason. | US5.4 |
+| `stock_movements` | `chk_movements_override_reason` | V8: new overrides require a non-null reason containing a non-whitespace character. NOT VALID preserves existing V7 records. | US5.4 |
 | `stock_movements` | `chk_movements_shape` | relocation has a source different from the target; putaway and import have no source. | US1.5 |
 | `strategy_configs` | `chk_strategy_top_n` | top_n > 0. | US4.1 |
 | `strategy_configs` | `chk_strategy_weights` | weighted_score needs four non-negative weights summing to 1 and a positive low_shelf_life_days; B1 and B2 have none of them. | US4.2, US4.3, US4.5 |

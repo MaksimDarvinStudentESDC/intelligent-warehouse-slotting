@@ -1,72 +1,60 @@
-# Чистый стенд для защиты
+# Isolated defense environment
 
-Распакуй архив в корень проекта. Новый стенд использует отдельный контейнер
-`warehouse-slotting-defense-db`, том Compose и базу `warehouse_slotting_defense`
-на порту `5435`. Старые стенды на `5433` и `5434` можно оставить работающими.
-Файл `.env` с параметрами PostgreSQL должен быть в корне проекта.
+This dedicated environment uses container `warehouse-slotting-defense-db`, a separate Compose volume and database `warehouse_slotting_defense` on port 5435. Existing development databases on 5433 and 5434 can remain running. Keep the configured root `.env` file with local PostgreSQL settings.
 
-## Запуск
+## Start
 
-1. Из корня проекта запусти PostgreSQL.
+1. From the repository root, start PostgreSQL:
+
    ```powershell
    docker compose -p warehouse-defense -f docker-compose.defense.yml up -d --wait
    ```
-2. Запусти ещё один экземпляр бэкенда с текущими учётными данными подключения и JWT.
-   В IntelliJ можно скопировать существующую конфигурацию запуска и изменить значения:
+
+2. Start a separate backend with the existing database credentials and JWT configuration. In IntelliJ, duplicate the existing run configuration and set:
+
    ```text
    DB_URL=jdbc:postgresql://localhost:5435/warehouse_slotting_defense
    SERVER_PORT=8082
    ```
-   Если запускаешь из PowerShell, загрузи настройки `.env` в процесс по основному
-   README, выставь эти же переменные и выполни `mvn spring-boot:run` в папке `backend`.
-   Дождись успешного завершения Flyway и запуска Tomcat.
-3. Из корня проекта загрузи данные.
+
+   If using PowerShell, load `.env` into the process as described in the [local setup guide](../docs/development/local-setup.md), set the same variables, and run `mvn spring-boot:run` from `backend/`. Wait for Flyway and Tomcat to start successfully.
+3. From the repository root, load the defense data:
+
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File database/scripts/load-defense-data.ps1
    ```
-4. В отдельном PowerShell из папки `frontend` запусти Vite.
+
+4. In a separate PowerShell terminal in `frontend/`, run:
+
    ```powershell
    $env:VITE_API_PROXY_TARGET = 'http://localhost:8082'
    npm run dev -- --port 5174 --strictPort
    ```
-   Если зависимости ещё не установлены, предварительно выполни `npm ci`.
-   Открой [демостенд](http://localhost:5174). Локальные аккаунты базы — `demo_operator`,
-   `demo_planner`, `demo_manager` и `demo_admin`. Для каждой новой записи загрузчик
-   генерирует отдельный пароль и выводит его один раз. Под `demo_admin` доступен
-   раздел **Users**.
 
-Если стенд уже загружен, можно добавить только администратора:
+   If dependencies are not installed, run `npm ci` first. Open the [demo](http://localhost:5174). The local accounts are `demo_operator`, `demo_planner`, `demo_manager` and `demo_admin`. The loader generates an independent password for each new account and prints it once. The Users page is available to `demo_admin`.
+
+To add only the administrator to an existing defense environment:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File database/scripts/load-defense-data.ps1 -AdminOnly
 ```
 
-Команда выводит пароль только для нового администратора. У существующих учётных записей сохраняются пароли, роли и статусы.
+The password is printed only for a newly created administrator. Existing account passwords, roles and statuses are preserved.
 
-До импорта на стенде 33 товара, 7 зон, 42 ячейки, 26 размещённых партий,
-15 партий в очереди и 661 запись истории спроса. Повторный запуск в тот же день
-использует существующие партии. Пара овсяных хлопьев для сравнения сроков годности
-получает новые коды в день следующего запуска.
+Before additional imports, the fixture baseline contains 33 products, seven zones, 42 locations, 26 placed batches, 15 awaiting batches and 661 demand-history rows. Rerunning on the same day reuses existing batches. The paired oat batches for shelf-life comparison receive new codes on a subsequent day.
 
-## Основной показ
+## Main demonstration
 
-- Под `demo_operator` в **Awaiting putaway** найди два кода `OAT-DEMO-…-S05` и
-  `OAT-DEMO-…-L90`, напечатанные загрузчиком. Сравни фактор срока годности
-  одной и той же доступной ячейки до подтверждения размещения.
-- Покажи подтверждение одной партии и новую строку в **Movement history**.
-  Под `demo_manager` покажи занятость склада и распределение по зонам.
-- Под `demo_planner` открой **ABC/XYZ**, используй склад №1 и период
-  **01.10.2026–30.11.2026**. На свежей базе классификацию сначала нужно запустить
-  в интерфейсе. Эксперименты с других стендов в новую базу не переносятся.
+- As `demo_operator`, locate `OAT-DEMO-…-S05` and `OAT-DEMO-…-L90` in Awaiting putaway (the loader prints their exact codes). Compare the shelf-life factor for the same feasible location before confirming placement.
+- Confirm one batch and show the new Movement history row. As `demo_manager`, show warehouse and zone occupancy.
+- As `demo_planner`, run ABC/XYZ for warehouse 1 over 1 October–30 November 2026. A fresh database requires classification to be executed in the UI first. Experiments from other environments are not copied.
 
-## CSV для отдельного показа импорта
+## Optional CSV import demonstration
 
-Под `demo_planner` открой **Data import**, выбери склад №1 и загружай файлы
-по одному в указанном порядке. Дожидайся завершения каждой операции перед
-загрузкой следующей. SKU и коды с префиксом `IMP-` относятся к этому импорту.
+As `demo_planner`, open Data import, choose warehouse 1 and upload the following files from `database/demo-import/` one at a time, waiting for each operation to complete. IMP-prefixed SKUs and codes identify this import.
 
-| Файл | Тип в интерфейсе | Строк данных |
-|---|---|---:|
+| File | UI data type | Data rows |
+| --- | --- | ---: |
 | `01-compatibility-groups.csv` | Compatibility groups | 2 |
 | `02-compatibility-conflicts.csv` | Compatibility conflicts | 1 |
 | `03-zones.csv` | Zones | 1 |
@@ -75,8 +63,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File database/scripts/load-defens
 | `06-incoming-batches.csv` | Batches | 5 |
 | `07-outbound-history.csv` | Outbound history | 45 |
 
-Для короткой демонстрации заранее загрузи файлы 01–02, а на защите импортируй
-05 и покажи товары в **Products**. Если нужно показать приёмку, после файла 05
-загрузи 06 и проверь очередь **Awaiting putaway** под `demo_operator`.
+For a short demonstration, import files 01–02 in advance, import 05 during the defense and show the new products. To demonstrate receiving, import 06 after 05 and inspect Awaiting putaway as `demo_operator`.
 
-Для классификации импортированного ассортимента используй период **01.12.2026–10.12.2026**.
+For classification of the imported assortment, use 1–10 December 2026.

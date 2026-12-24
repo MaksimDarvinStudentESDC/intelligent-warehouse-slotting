@@ -21,7 +21,7 @@ The schema is designed around data integrity, warehouse isolation, reproducible 
 
 ## 2. Database Structure
 
-The database consists of 21 application tables organized into logical functional groups.
+The database consists of 22 application tables after V6 (excluding Flyway metadata) organized into logical functional groups.
 
 ### 2.1 Warehouse Data
 
@@ -39,6 +39,7 @@ These tables represent the physical warehouse structure and inventory:
 | `outbound_history` | Historical product picking activity |
 | `stock_movements` | Audit records of warehouse movements |
 | `import_jobs` | CSV import jobs, progress and validation errors |
+| `constraint_violations` | Snapshot records of hard-constraint rejections for reporting (V6) |
 
 ### 2.2 User Management
 
@@ -193,7 +194,12 @@ Current migrations:
 | `V1__create_schema.sql` | Creates the initial database schema, tables, types and relationships |
 | `V2__add_constraints_and_logic.sql` | Adds additional constraints, indexes, functions, triggers and views |
 | `V3__insert_reference_data.sql` | Inserts initial reference data, including placement strategy configurations |
-| `V4__insert_initial_weighted_score_config.sql` | Seeds the default weighted-score configuration |
+| `V4__insert_initial_weighted_score_config.sql` | Seeds the original weighted-score configuration (W0) |
+| `V5__track_import_progress.sql` | Tracks CSV import progress |
+| `V6__record_constraint_violations.sql` | Adds recorded constraint violation evidence |
+| `V7__allow_optional_placement_override_reason.sql` | Introduces the optional override reason policy at that revision |
+| `V8__require_placement_override_reason.sql` | Requires a reason for alternative placement under the updated policy |
+| `V9__activate_frozen_stage5_weights.sql` | Activates the frozen W1 weighted profile and retains the original profile |
 
 Flyway tracks executed migrations in the `flyway_schema_history` table.
 
@@ -241,9 +247,9 @@ The verification included:
 6. Checking the resulting application tables and reference data.
 7. Verifying the database role permissions.
 
-### 7.2 Verification Results
+### 7.2 Historical initial-schema verification
 
-The clean database deployment completed successfully.
+The initial-schema deployment (V1–V3) completed successfully. These observations refer to that historical run, not the current nine-migration release.
 
 The following results were confirmed:
 
@@ -258,7 +264,7 @@ The test database is maintained separately from the main development database.
 
 ## 8. Database Documentation
 
-The detailed database structure is documented separately in the Data Dictionary and ER model.
+The detailed database structure is documented in the [Markdown data dictionary](warehouse_slotting_data_dictionary.md), [spreadsheet dictionary](warehouse_slotting_data_dictionary.xlsx) and [ER diagram](ERDiagram.png). The Markdown dictionary includes V5–V9 additions; the spreadsheet and ER image are historical supplementary design artifacts. Flyway V1–V9 is the source of truth.
 
 These resources provide:
 
@@ -278,7 +284,7 @@ The database schema, initial migration scripts, additional integrity rules, data
 
 Clean database deployment and role permission checks have been successfully verified.
 
-Population of the database with demonstration warehouse data, products, batches and outbound history is postponed until the current database version is reviewed and approved by the project supervisor.
+Local demo fixtures, defense fixtures, CSV import and classification are implemented. Use the [database setup guide](../../database/README.md) and [defense guide](../../database/DEFENSE-DEMO.md); initialization must not reset an existing live database. For more recent isolated PostgreSQL evidence, see [testing](../testing/README.md).
 ## Runtime scoring configuration
 
-V4 seeds `weighted_score` with `w_distance=0.3500`, `w_class=0.2500`, `w_shelf_life=0.2500`, `w_density=0.1500`, `low_shelf_life_days=30`, `top_n=5`, `is_default=true`. The provider loads the default weighted row once per nonempty ranking; the API topN is independent of the stored top_n. Missing or invalid configuration fails rather than falling back silently. See [algorithm reference](../architecture/recommendation-engine.md).
+V4 originally seeds W0 (distance 0.35, class 0.25, shelf life 0.25, volume fit 0.15). V9 activates the frozen W1 profile (0.50, 0.20, 0.15, 0.15 respectively) with a 30-day urgency horizon and initial top_n=5. The weighted profile is loaded through Spring Cache/Caffeine (default TTL 60 seconds); PostgreSQL remains the source of truth. Omitted API topN reads the active configuration directly, independently of the cache; an explicit value overrides it. Missing or invalid configuration fails rather than falling back silently. See [algorithm reference](../architecture/recommendation-engine.md) and [caching](../architecture/caching-layer.md).

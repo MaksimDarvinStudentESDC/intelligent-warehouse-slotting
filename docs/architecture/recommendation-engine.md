@@ -2,7 +2,7 @@
 
 ## Shared pipeline
 
-`RecommendationService` validates topN (1–100), strategy key, batch existence and expiry, retrieves active warehouse locations and calls `HardConstraintsService`. Constraints include awaiting-putaway status, storage zone, warehouse, available volume and weight, item dimensions (horizontal rotation allowed) and compatibility. All strategies receive the same candidate set. `feasibleCount` is its size before truncation. No feasible candidates yields an empty list. Recommendations do not mutate inventory.
+`RecommendationService` validates topN (1–100), strategy key, batch existence and expiry, queries physically feasible warehouse candidates (active, capacity and dimensional prefilter) and calls `HardConstraintsService`. Constraints include awaiting-putaway status, storage zone, warehouse, available volume and weight, item dimensions (horizontal rotation allowed) and compatibility. All strategies receive the same candidate set. `feasibleCount` is its size before truncation. No feasible candidates yields an empty list. Recommendations do not mutate inventory.
 
 ## Strategies
 
@@ -27,7 +27,7 @@ Total S = w_distance D + w_class C + w_shelf_life E + w_density U. The response 
 
 ## Configuration
 
-`WeightedScoreConfigProvider` reads the default weighted_score row via `StrategyConfigRepository` once per nonempty ranking. V4 seeded the original weights. V9 activates W1 (distance 0.50, classification 0.20, expiry 0.15, utilization 0.15) with a 30-day horizon. Java requires finite weights in [0,1], sum within 1e-9 of 1, positive horizon. Missing configuration fails. The API does not expose a configuration editing endpoint or select a frozen experiment configuration. If topN is omitted, RecommendationService reads top_n from the single active default configuration, for all strategies. Explicit topN overrides it. The initial value is 5; allowed range is 1–100. Missing or invalid default configuration fails. The frontend omits topN.
+`WeightedScoreConfigProvider` loads the validated default weighted_score profile through Spring Cache/Caffeine. A cold load or write-based TTL expiration reads `StrategyConfigRepository`; a cache hit reuses the immutable configuration. Default TTL is 60 seconds. See [caching layer](caching-layer.md). V4 seeded the original weights. V9 activates W1 (distance 0.50, classification 0.20, expiry 0.15, utilization 0.15) with a 30-day horizon. Java requires finite weights in [0,1], sum within 1e-9 of 1, positive horizon. Missing configuration fails. The API does not expose a configuration editing endpoint or select a frozen experiment configuration. If topN is omitted, RecommendationService reads top_n from the single active default configuration, for all strategies. Explicit topN overrides it. The initial value is 5; allowed range is 1–100. Missing or invalid default configuration fails. The frontend omits topN.
 
 ## Evaluation context and expiry policy
 
@@ -35,11 +35,11 @@ Total S = w_distance D + w_class C + w_shelf_life E + w_density U. The response 
 
 ## Reproducibility and limitations
 
-Explicit dates and deterministic tie-breaks support repeatable ranking for unchanged inputs. Classification is still the latest persisted run and configuration is live; neither is frozen by EvaluationContext. Full reproducibility requires fixed initial state, classification/configuration snapshots, arrival sequence and seed. The heuristic is not proof of KPI improvement. Experiment engine and formal usability validation remain separate work. Local performance evidence is available in [performance results](../testing/recommendation-performance.md). Frontend score presentation is implemented. Real PostgreSQL concurrency/rollback tests remain unverified. Missing or inconsistent scoring data may result in server errors; no custom 500 contract is guaranteed.
+Explicit dates and deterministic tie-breaks support repeatable ranking for unchanged inputs. Classification is still the latest persisted run and configuration is live; neither is frozen by EvaluationContext. Full reproducibility requires fixed initial state, classification/configuration snapshots, arrival sequence and seed. The heuristic is not proof of KPI improvement. The experiment engine is implemented and its protocol and limitations are documented in the [research report](../experiment/experiment-results.md). Formal human SI3 validation remains unmeasured in the supplied evidence. Local performance evidence is available in [performance results](../testing/recommendation-performance.md). Frontend score presentation is implemented. PostgreSQL competing-placement verification passed; see [NFR7 evidence](../requirements/placement-traceability.md). Do not infer forced mid-transaction rollback coverage from that test alone. Missing or inconsistent scoring data may result in a sanitized server error; see the [shared error contract](../api/error-handling.md).
 
 ## Verification
 
-Run `mvn clean verify` in backend. Relevant tests: WeightedScoreCalculatorTest, WeightedScoreScenarioTest, WeightedScoreStrategyTest, StrategyComparisonTest, RecommendationServiceTest, NearestFeasibleStrategyTest, PickFrequencyStrategyTest and PlacementServiceTest. See [manual evidence](../api/validation-results.md). Keep both OpenAPI copies byte-identical.
+Run `mvn clean verify` in backend. Relevant tests: WeightedScoreCalculatorTest, WeightedScoreScenarioTest, WeightedScoreStrategyTest, StrategyComparisonTest, RecommendationServiceTest, NearestFeasibleStrategyTest, PickFrequencyStrategyTest and PlacementServiceTest. See [historical manual evidence](../testing/evidence/api-validation-history.md), [performance evidence](../testing/recommendation-performance.md) and [test suite evidence](../testing/README.md). TopNSelectorTest, TopNStrategyParityTest and RecommendationCandidatePostgresTest cover selection parity and candidate prefiltering. Keep both OpenAPI copies byte-identical.
 
 ## Capacity snapshot and frontend
 
@@ -47,7 +47,7 @@ RecommendationService enriches ranked items for all strategies with freeVolumeDm
 
 ## Bulk compatibility
 
-The shared filter retrieves conflicting location IDs once per request when the incoming product has a compatibility group, and skips that query otherwise. Membership checks reuse the same constraint evaluation logic as individual validation. Placement still revalidates individually after locking. This removes per-candidate compatibility queries, not all possible ORM queries. In-memory filtering and full sorting cost O(n + f log f), excluding database work.
+The shared filter retrieves conflicting location IDs once per request when the incoming product has a compatibility group, and skips that query otherwise. Membership checks reuse the same constraint evaluation logic as individual validation. Placement still revalidates individually after locking. This removes per-candidate compatibility queries, not all possible ORM queries. The repository applies a physical prefilter; the in-memory evaluator still checks feasibility. All ranking strategies use `TopNSelector`, a bounded priority queue with stable tie handling. For n inspected candidates, f feasible candidates and k = min(topN, f), selection takes O(f log(k + 1)) comparisons plus O(k log(k + 1)) ordering of the retained winners (absorbed by the selection bound). Filtering and ranking in memory therefore cost O(n + f log(k + 1)), excluding SQL, ORM and other external work; the selector retains O(k) auxiliary entries, not the entire service. Weighted Score computes normalization bounds over all feasible candidates and scores each candidate once before truncation. This does not establish an end-to-end asymptotic latency guarantee.
 
 ## Deferred technical debt
 

@@ -349,7 +349,7 @@ proxies or errors outside the backend handlers can return another response forma
 
 - [Getting Started and endpoint overview](./README.md)
 - [OpenAPI contract](./openapi.yaml)
-- [Manual validation report](./validation-results.md)
+- [Manual validation report](../testing/evidence/api-validation-history.md)
 
 **Note:** Example IDs and historical test responses are evidence from the validation dataset, not guaranteed outputs in a new database. Use the IDs and locations returned by your own API calls.
 

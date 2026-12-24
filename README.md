@@ -1,95 +1,60 @@
-# Intelligent Warehouse Slotting
+# Intelligent Warehouse Slotting Optimization System
 
-## Project Overview
+A bachelor's degree web application for recommending suitable storage locations for incoming warehouse batches. Hard constraints exclude invalid locations; multi-criteria ranking considers distance, demand, remaining shelf life and volume fit. The system explains recommendations rather than promising a globally optimal warehouse layout.
 
-An educational diploma project focused on developing a web-based system for intelligent warehouse storage location optimization.
+## Main features
 
-The system aims to recommend suitable storage locations for incoming products or batches based on several criteria:
+- JWT authentication and five application roles ([RBAC](docs/rbac.md)).
+- Warehouse structure and product catalog management, CSV imports with progress and validation feedback.
+- Batch registration, pending putaway, placement confirmation with mandatory override reason and movement history.
+- ABC/XYZ classification and optional demand forecasting.
+- Three ranking strategies: Nearest Feasible (B1), Pick Frequency (B2) and Weighted Score (W1 by default in the active weighted profile).
+- Explainable scores, capacity projections and transactional checks before placement.
+- Reproducible simulation and strategy comparison using common scenarios, seeds and KPI definitions.
+- Automated tests, OpenAPI validation, deployment automation and observability.
 
-- Product movement frequency and demand dynamics.
-- ABC/XYZ product classification.
-- Product dimensions and weight.
-- Available storage capacity.
-- Distance to picking and shipping areas.
-- Product compatibility constraints.
-- Remaining shelf life and expiry dates.
+## Technology stack
 
-The system uses a combination of hard constraints and multi-criteria ranking to evaluate suitable storage locations and generate explainable placement recommendations.
+| Area | Technology |
+| --- | --- |
+| Backend | Java 25, Spring Boot 3.5.7, Maven, Spring MVC, Spring Security, JPA/Hibernate |
+| Persistence | PostgreSQL 17, Flyway V1–V9 |
+| Frontend | React 19, TypeScript 5.9, Vite 6, React Router 7, TanStack Query 5, Zod 4 |
+| API | REST JSON, OpenAPI 3.0.3, Swagger UI, Bearer JWT |
+| Testing | JUnit, Mockito, MockMvc, JaCoCo, Vitest, Playwright, axe |
+| Infrastructure | Docker Compose, GitHub Actions, GHCR, AWS EC2 |
+| Observability | Micrometer, Prometheus, Grafana, Loki, Alloy, Alertmanager, OpenTelemetry, Tempo |
+| Caching | Spring Cache and Caffeine (in-process) |
 
-## Experimental results
+## Architecture
 
-- [Experiment report](docs/README.md)
-- [Exploratory follow-up: relocation limits, scale and criteria](docs/experiment/exploratory-follow-up.md)
-- [SI3 operator session materials](docs/testing/evidence/SI3-session.md)
-
-## Technology Stack
-
-| Component           | Technology        |
-|---------------------|-------------------|
-| Backend             | Java, Spring Boot |
-| Frontend            | React             |
-| Database            | PostgreSQL        |
-| Database migrations | Flyway            |
-| Version control     | Git, GitHub       |
-
-## Main Features
-
-Implemented functionality:
-
-- JWT authentication and role-based authorization.
-- Product creation, batch registration and warehouse location listing.
-- ABC/XYZ classification and hard-constraint validation.
-- Three recommendation strategies: nearest feasible, pick frequency and weighted score.
-- Database-backed scoring weights, shelf-life-aware ranking and score breakdowns.
-- Frontend strategy selection (weighted default), ranked cards, capacity snapshots and projected remaining capacity.
-- Transactional placement confirmation and movement history.
-
-Remaining work includes complete warehouse/catalog management, reproducible simulation, KPI comparison and full experimental validation.
-
-## Project Structure
-
-- `backend/` — Spring Boot application.
-- `frontend/` — React application.
-- `database/` — SQL migrations, seed data, views and database scripts.
-- `docs/` — technical documentation and architecture diagrams.
-
-## Project Status
-
-[Submission checklist](docs/submission.md) · [Backend test evidence](docs/testing/evidence/p0-backend/README.md) · [Access by role](docs/rbac.md)
-
-The receiving flow supports registration, editing of pending batches, ranked recommendations and placement with an override reason. MEDIUM validation covered 30 inputs and three strategies. W1 reduced mean putaway distance and relocation count in all three scenarios. Utilization was unchanged. Short-life accessibility lagged both baselines in S1 and S2. The BA experiment outcome is **Partially achieved**. LARGE has one completed comparison out of nine.
-
-
-## Choose a launch mode
-
-| Mode | Frontend (host) | Backend (host) | PostgreSQL (host) |
-| --- | --- | --- | --- |
-| Full Docker Compose | 5173 | Internal | Internal |
-| Full Docker Compose with dev override | 5173 | 8080 | 5433 |
-| Isolated local demo (Maven/Vite) | 5173 | 8081 | 5434 |
-| Normal local development | 5173 | 8080 | 5433 |
-
-Use one frontend at a time. Stop the Compose frontend before starting Vite. For normal local development, also stop the Compose backend before starting Maven on port 8080. The isolated demo backend uses port 8081 and a separate database volume.
-
-## Run with Docker Compose
-
-Install Docker Engine with Docker Compose v2.24 or newer, or Docker Desktop using Linux containers. For a fresh deployment, copy `.env.example` to `.env` from the repository root and replace the three example database passwords with local values. Set `IMAGE_TAG` to the release version or commit SHA. On an existing installation, add `IMAGE_TAG` to the current `.env` and keep its active database credentials. Keep the application and migration usernames from the example. Set `JWT_SECRET` to a random Base64-encoded value with at least 32 decoded bytes.
-
-Windows PowerShell:
-
-```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-if (Select-String -Path .env -Pattern '^JWT_SECRET=\s*$' -Quiet) {
-    $bytes = New-Object byte[] 32
-    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
-    $secret = [Convert]::ToBase64String($bytes)
-    (Get-Content .env) -replace '^JWT_SECRET=.*$', "JWT_SECRET=$secret" |
-      Set-Content -Encoding ascii .env
-}
+```mermaid
+flowchart LR
+  UI[React SPA] --> N[Nginx API proxy]
+  N --> API[Spring Boot REST API]
+  API --> S[Business services and ranking strategies]
+  S --> DB[(PostgreSQL)]
+  S --> C[Caffeine configuration cache]
+  API --> O[Metrics, logs and traces]
+  O --> G[Monitoring stack]
 ```
 
-On Linux or macOS, copy the template only if `.env` does not already exist. Generate a new secret with `openssl rand -base64 32` when initializing a new deployment. Keep the existing secret if active sessions must remain valid. Stop any local frontend on port 5173 before starting Compose.
+See [backend](docs/architecture/backend-architecture.md), [frontend](docs/architecture/frontend-architecture.md) and [recommendation engine](docs/architecture/recommendation-engine.md). The diagram shows the containerized application; local Vite development proxies directly to Spring Boot.
+
+| Directory | Purpose |
+| --- | --- |
+| `backend/` | Application, migrations and backend tests |
+| `frontend/` | User interface and frontend tests |
+| `database/` | Local demo fixtures and database utilities |
+| `docker/` | Isolated deployment and performance validation |
+| `monitoring/` | Observability configuration |
+| `docs/` | Documentation, research and verification evidence |
+
+## Quick start
+
+Install Docker Engine with Compose v2.24 or newer (or Docker Desktop in Linux container mode). From the repository root, copy [.env.example](.env.example) to `.env` **only on a fresh installation**. Replace example database passwords, preserve the role names and set a random Base64 JWT secret with at least 32 decoded bytes. Set `IMAGE_TAG` to the release version or commit SHA. Keep existing credentials and volumes when updating.
+
+See [environment preparation](docs/development/local-setup.md#run-with-docker-compose) for safe key generation and full setup.
 
 ```bash
 docker compose config --quiet
@@ -97,149 +62,39 @@ docker compose up --build --wait --wait-timeout 180
 docker compose ps
 ```
 
-Open [the web interface](http://127.0.0.1:5173). In this mode, the host exposes only the frontend on loopback. On a server, route public HTTPS traffic through a host reverse proxy to this listener. To verify that Nginx reaches the API, run `curl -i http://127.0.0.1:5173/api/auth/me` (`curl.exe` in Windows PowerShell). An unauthenticated request should receive HTTP 401. Run `docker compose down` to stop the stack and retain the database volume.
+Open [the application](http://127.0.0.1:5173). The default Compose mode exposes only the frontend on loopback; a reverse proxy handles public HTTPS on the server. A new database does not contain login accounts. For a dedicated local demo, follow the [database guide](database/README.md).
 
-For host access to Swagger on port 8080 and PostgreSQL on port 5433, opt into the development override.
+For Swagger and PostgreSQL on host ports 8080 and 5433:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build --wait --wait-timeout 180
 ```
 
-With this override, open [Swagger UI](http://127.0.0.1:8080/swagger-ui.html). To seed a dedicated local development Compose database, use `powershell -NoProfile -File database/scripts/load-demo-data.ps1 -Environment Development` after the stack is healthy. See the [database guide](database/README.md).
+Use [Swagger UI](http://127.0.0.1:8080/swagger-ui.html). Do not expose the development ports publicly. Stop the stack with `docker compose down` (without `-v`) to retain database data.
 
-### Containerization evidence
+Other launch modes:
+- [Maven/Vite local development and isolated demo](docs/development/local-setup.md).
+- [Dedicated defense environment](database/DEFENSE-DEMO.md).
+- [EC2 deployment](docs/deployment/github-actions-ec2.md).
+- [Troubleshooting](docs/development/local-setup.md#troubleshooting-and-checks).
 
-| Criterion requirement | Where implemented | How to verify |
-| --- | --- | --- |
-| Dockerfile and .dockerignore for each service | [Backend](backend/Dockerfile), [Frontend](frontend/Dockerfile), [Database](database/Dockerfile) | Run `docker compose build`. |
-| Compose and environment template | [docker-compose.yml](docker-compose.yml), [.env.example](.env.example) | Configure `.env` and run `docker compose config --quiet`. |
-| Image purpose, base, size and optimizations | [Image descriptions](docs/deployment/containerization.md#images) | Inspect Dockerfiles and run the measurements below. |
-| Container roles, ports, volumes, environment, healthchecks and limits | [Container descriptions](docs/deployment/containerization.md#containers), [docker-compose.yml](docker-compose.yml) | Run `docker compose up --build --wait` and `docker compose ps`. |
-| Environment variables, architecture, minimum RAM/CPU | [Containerization guide](docs/deployment/containerization.md) | Compare the network, settings and resource limits to the Compose configuration. |
-| Build time, image size before/after, cold start | [Measurement procedure](docs/deployment/containerization.md#reproducing-the-metrics) | Run `powershell -NoProfile -File scripts/measure-containerization.ps1`. |
+## Documentation
 
-## Local development with Maven and Vite (Windows PowerShell)
+Start at the **[documentation index](docs/README.md)**.
 
-Prerequisites: JDK 25, Maven, Node.js 24 (tested with 24.13.0), npm, Docker with Compose v2, and PowerShell 5.1 or later. Run commands from the repository root unless stated otherwise.
+- [API quick start](docs/api/README.md) · [OpenAPI](docs/api/openapi.yaml) · [Error handling](docs/api/error-handling.md).
+- [Database architecture](docs/database/database.md) · [Security](docs/security.md) · [RBAC](docs/rbac.md).
+- [Caching](docs/architecture/caching-layer.md) · [Distributed tracing](docs/architecture/distributed-tracing.md) · [Monitoring setup](monitoring/README.md).
+- [Testing and evidence](docs/testing/README.md) · [Research report](docs/experiment/experiment-results.md).
 
-### 1. Configure the environment
+## Project status and limitations
 
-On a fresh clone only, copy `.env.example` to `.env`. Replace placeholder database passwords with local values. Keep the configured application and migrator role names unchanged. Generate a Base64 JWT secret (at least 32 decoded bytes):
+The implemented application supports the core receive-to-putaway workflow, administration, classification, imports and comparison experiments. MEDIUM validation covered 30 inputs and three strategies; W1 reduced mean putaway distance and completed relocations against both baselines in all three scenarios. Utilization was unchanged. Short-life accessibility lagged both baselines in S1 and S2; B2 achieved a shorter frequency-weighted outbound path. The BA experiment outcome remains **Partially achieved**. LARGE has one completed comparison out of nine. See the [experiment report](docs/experiment/experiment-results.md) and [exploratory follow-up](docs/experiment/exploratory-follow-up.md).
 
-```powershell
-Copy-Item .env.example .env
-$bytes = New-Object byte[] 64
-$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-$rng.GetBytes($bytes)
-$rng.Dispose()
-[Convert]::ToBase64String($bytes)
-```
-
-Paste the generated value into `JWT_SECRET` in `.env`. Do not commit this file. For these instructions use plain, unquoted KEY=VALUE entries, without inline comments.
-
-### 2. Start the isolated demo database
-
-If the full Compose stack is already running, release the frontend port from the repository root:
-
-```powershell
-docker compose stop frontend
-```
-
-This does not delete database data or stop PostgreSQL.
-
-```powershell
-docker compose -p warehouse-init-test -f docker-compose.init-test.yml up -d
-docker compose -p warehouse-init-test -f docker-compose.init-test.yml ps
-```
-
-Wait for healthy status. The initialization script creates database roles on an empty volume only. Flyway applies V1–V6 when the backend starts. Existing volumes are not reinitialized.
-
-### 3. Start the backend (terminal A, repository root)
-
-Docker Compose reads `.env`, but a host Maven process does not automatically import it. Load the local settings into this PowerShell session:
-
-```powershell
-Get-Content .env | ForEach-Object {
-    if ($_ -match '^([A-Za-z_][A-Za-z0-9_]*)=(.*)$') {
-        [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process')
-    }
-}
-$env:DB_URL = 'jdbc:postgresql://localhost:5434/warehouse_slotting'
-$env:SERVER_PORT = '8081'
-Set-Location backend
-mvn spring-boot:run
-```
-
-Wait for Flyway V6 or V7 and Tomcat on 8081. Keep this terminal running. Use the default database name in `.env.example` for these commands.
-
-### 4. Load demo data (terminal B, repository root)
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File database/scripts/load-demo-data.ps1
-```
-
-The loader targets the isolated database by default and runs ABC/XYZ classification via the backend. See [database instructions](database/README.md) for expected data and rerun behavior.
-
-### 5. Start frontend (terminal C, repository root)
-
-```powershell
-Set-Location frontend
-npm ci
-$env:VITE_API_PROXY_TARGET = 'http://localhost:8081'
-npm run dev -- --port 5173 --strictPort
-```
-
-Open http://localhost:5173. The following accounts are for local testing.
-
-| Login | Role | Availability |
-| --- | --- | --- |
-| `demo_operator` | Operator | Created by the demo data loader. Use it to receive batches. |
-| `demo_manager` | Manager | Created by the demo data loader. Use it to view locations and movement history. |
-| `demo_planner` | Planner | Created by the demo data loader. Use it to run classification and view locations. |
-
-Demo accounts are available only in the database seeded by the loader. Existing development accounts are not required for a fresh installation.
-
-Planners can import CSV files. Planners and managers can run experiments. Planners, managers and business managers can access comparison results. Use a unique batch code for each new receipt.
-
-### Normal development environment
-
-Stop the Compose frontend and backend first (`docker compose stop frontend backend`). Use `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres` for the main database (5433), load `.env` into the backend terminal as above without the test DB override, and use backend port 8080 (`$env:SERVER_PORT = '8080'`). Vite defaults to 8080; remove a previous override with `Remove-Item Env:VITE_API_PROXY_TARGET -ErrorAction SilentlyContinue`. Seed only a dedicated local demo database with `-Environment Development` (confirmation required). Never reset an existing database merely to load fixtures.
-
-### Troubleshooting and checks
-
-If port 5173 is occupied, run `docker ps` and stop the Compose frontend with `docker compose stop frontend` from the repository root, or stop the other Vite process. Vite uses strict port binding and will fail rather than silently choose another port. Open the URL printed by Vite.
-
-If a legacy account works but a demo account does not, verify the frontend proxy target and backend database URL against the launch-mode table above. The isolated demo uses backend 8081 and PostgreSQL 5434. Do not reset passwords or remove volumes merely to resolve an environment mismatch.
-
-After pulling changes, stop local processes using ports 5173 and 8080 before rebuilding the full Compose deployment with `docker compose up --build --wait --wait-timeout 180`. Rebuilding preserves the database volume; it does not automatically seed demo accounts.
-
-For Vite `ECONNREFUSED` / HTTP 500, check `Test-NetConnection localhost -Port 8081` (or 8080 for development). Start the matching backend, set the proxy target in the same terminal as Vite and restart Vite. `mvn clean verify` builds/tests but does not keep a server running.
-
-From `frontend/`: `npm run lint`, `npm run format:check`, `npm run build`, `npm run test`. To apply formatting use `npm run format`. From `backend/`: `mvn clean verify`.
-
-Backend verification on 16 December 2026 passed 327 tests without skips and reached 86.37% line coverage. The PostgreSQL concurrency test passed. This result covers the backend. The frontend and deployment were not re-tested for this package.
-
-## Getting Started and Documentation
-
-- [Setup and API guide](docs/api/README.md)
-- [OpenAPI contract](docs/api/openapi.yaml)
-- [Recommendation engine](docs/architecture/recommendation-engine.md)
-- [E4/E5 requirements traceability](docs/requirements/recommendation-traceability.md)
-- [Backend architecture](docs/architecture/backend-architecture.md)
-- [Backend caching layer](docs/architecture/caching-layer.md)
-- [Distributed tracing](docs/architecture/distributed-tracing.md)
-- [Database](docs/database/database.md)
-- [Performance results and limitations](docs/testing/recommendation-performance.md)
-- [Validation evidence](docs/api/validation-results.md)
-
-Run `mvn clean verify` from `backend/` to execute the backend checks and JaCoCo gate.
+The latest archived distributed-tracing validation (23 December 2026) recorded 382/382 backend tests and 91.94% line coverage using direct JUnit/JaCoCo execution. This is not a new Maven/CI result; see [verification evidence](docs/testing/evidence/distributed-tracing/README.md). CI enforces an 80% backend line-coverage gate. Human SI3 evaluation remains unmeasured in the supplied evidence.
 
 ## Security
 
-Application credentials and sensitive configuration must be provided through environment variables.
+Keep secrets in local environment files or deployment secret storage. Never commit `.env`, real credentials, private keys or confidential monitoring destinations. Use HTTPS outside local development and restrict access to management endpoints.
 
-No passwords, API keys or other secrets should be committed to this repository.
-
-## Disclaimer
-
-This is an educational project developed as part of a bachelor's degree diploma.
+This is an educational bachelor's degree project.
