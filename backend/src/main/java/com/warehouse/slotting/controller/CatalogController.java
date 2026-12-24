@@ -17,6 +17,11 @@ public class CatalogController {
      return service.productCatalog();
  }
 
+ @GetMapping("/warehouses/{warehouseId}/compatibility-groups")
+ public List<CompatibilityGroupResponse> compatibilityGroups(@PathVariable Long warehouseId) {
+     return service.compatibilityGroups(warehouseId);
+ }
+
  @PutMapping("/products/{productId}")
  public ProductDetailsResponse updateProduct(@PathVariable Long productId,
                                              @Valid @RequestBody UpdateProductRequest request) {

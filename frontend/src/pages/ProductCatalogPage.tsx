@@ -8,11 +8,15 @@ import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import Input from '../components/ui/Input';
 import Select from '../components/ui/Select';
+import CompatibilityGroupSearch, {
+  type GroupSelection,
+} from '../components/CompatibilityGroupSearch';
 import { ApiError, apiErrorReason, describeApiError } from '../services/apiClient';
 import {
   archiveCatalogProduct,
   createCatalogProduct,
   getProductCatalog,
+  getCompatibilityGroups,
   updateCatalogProduct,
   type CatalogProduct,
   type ProductDetailsInput,
@@ -34,6 +38,26 @@ function ProductForm({
   onCancel: () => void;
 }) {
   const [validation, setValidation] = useState('');
+  const [warehouseInput, setWarehouseInput] = useState(
+    String(product?.warehouseId ?? defaultWarehouseId ?? ''),
+  );
+  const warehouseId = Number(warehouseInput);
+  const validWarehouse = Number.isSafeInteger(warehouseId) && warehouseId > 0;
+  const [groupSelection, setGroupSelection] = useState<GroupSelection>({
+    id: product?.compatibilityGroupId ?? null,
+    search: null,
+  });
+  const groups = useQuery({
+    queryKey: ['compatibility-groups', warehouseId],
+    queryFn: () => getCompatibilityGroups(warehouseId),
+    enabled: validWarehouse,
+    retry: false,
+  });
+  const groupsReady = validWarehouse && groups.isSuccess && !groups.isFetching;
+  const missingGroup =
+    groupsReady &&
+    groupSelection.id !== null &&
+    !groups.data?.some((group) => group.id === groupSelection.id);
   const [dimensions, setDimensions] = useState({
     lengthMm: product?.lengthMm ?? 0,
     widthMm: product?.widthMm ?? 0,
@@ -60,19 +84,19 @@ function ProductForm({
       setValidation('The dimensions exceed the supported product volume.');
       return;
     }
-    const warehouseId = product?.warehouseId ?? Number(values.get('warehouseId'));
-    if (!Number.isSafeInteger(warehouseId) || warehouseId < 1) {
+    if (!validWarehouse) {
       setValidation('Enter a valid warehouse ID.');
       return;
     }
-    const compatibilityGroupId = optionalNumber('compatibilityGroupId');
-    if (
-      compatibilityGroupId !== null &&
-      (!Number.isSafeInteger(compatibilityGroupId) || compatibilityGroupId < 1)
-    ) {
-      setValidation('Enter a valid compatibility group ID.');
+    if (!groupsReady) {
+      setValidation('Load compatibility groups before saving the product.');
       return;
     }
+    if (groupSelection.search !== null || missingGroup) {
+      setValidation('Select a matching compatibility group or clear the field.');
+      return;
+    }
+    const compatibilityGroupId = groupSelection.id;
     setValidation('');
     onSave(warehouseId, {
       sku,
@@ -100,7 +124,12 @@ function ProductForm({
             min={1}
             step={1}
             required
-            defaultValue={defaultWarehouseId}
+            value={warehouseInput}
+            onChange={(event) => {
+              setWarehouseInput(event.target.value);
+              setGroupSelection({ id: null, search: null });
+              setValidation('');
+            }}
           />
         )}
         <Input label="SKU" name="sku" defaultValue={product?.sku} required maxLength={64} />
@@ -147,14 +176,33 @@ function ProductForm({
           step={0.001}
           required
         />
-        <Input
-          label="Compatibility group ID"
-          name="compatibilityGroupId"
-          defaultValue={product?.compatibilityGroupId ?? ''}
-          type="number"
-          min={1}
-          step={1}
+        <CompatibilityGroupSearch
+          key={warehouseInput}
+          groups={groups.data ?? []}
+          selection={groupSelection}
+          onChange={(selection) => {
+            setGroupSelection(selection);
+            setValidation('');
+          }}
+          disabled={!groupsReady || saving}
         />
+        {!validWarehouse && (
+          <p className="ui-hint">Enter a warehouse ID to load its compatibility groups.</p>
+        )}
+        {validWarehouse && groups.isFetching && <p role="status">Loading compatibility groups…</p>}
+        {validWarehouse && groups.isError && (
+          <>
+            <Alert tone="error">Unable to load compatibility groups.</Alert>
+            <Button type="button" variant="secondary" onClick={() => void groups.refetch()}>
+              Retry loading groups
+            </Button>
+          </>
+        )}
+        {missingGroup && (
+          <Alert tone="error">
+            The saved compatibility group is unavailable. Select another group or clear it.
+          </Alert>
+        )}
         <Input
           label="Shelf life (days)"
           name="shelfLifeDays"
@@ -173,7 +221,7 @@ function ProductForm({
             { value: 'SHIPPING', label: 'Shipping' },
           ]}
         />
-        <Button type="submit" loading={saving}>
+        <Button type="submit" loading={saving} disabled={!groupsReady}>
           {product ? 'Save changes' : 'Create product'}
         </Button>{' '}
         <Button type="button" variant="secondary" onClick={onCancel}>

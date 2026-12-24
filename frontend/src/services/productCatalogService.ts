@@ -19,6 +19,11 @@ export type CatalogProduct = ProductDetailsInput & {
   archived: boolean;
 };
 
+export type CompatibilityGroup = { id: number; code: string; name: string };
+
+export const getCompatibilityGroups = (warehouseId: number) =>
+  api<CompatibilityGroup[]>(`/warehouses/${warehouseId}/compatibility-groups`);
+
 export const getProductCatalog = () => api<CatalogProduct[]>('/products/catalog');
 
 export const updateCatalogProduct = (id: number, data: ProductDetailsInput) =>

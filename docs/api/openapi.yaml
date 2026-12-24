@@ -435,6 +435,50 @@ paths:
                 $ref: '#/components/schemas/ApiErrorResponse'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/warehouses/{warehouseId}/compatibility-groups:
+    get:
+      operationId: listCompatibilityGroups
+      tags: [Catalog]
+      summary: List compatibility groups for a warehouse
+      description: Requires PLANNER. Returns only groups belonging to the requested warehouse, ordered by code. An existing warehouse without groups returns an empty list.
+      parameters:
+      - name: warehouseId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Compatibility groups
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CompatibilityGroupResponse'
+              example:
+              - id: 9
+                code: FOOD
+                name: Food products
+        '400':
+          description: Invalid numeric warehouse identifier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Warehouse not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/products/{productId}:
     parameters:
     - name: productId
@@ -2007,6 +2051,19 @@ paths:
           $ref: '#/components/responses/InternalError'
 components:
   schemas:
+    CompatibilityGroupResponse:
+      type: object
+      required: [id, code, name]
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+          maxLength: 32
+        name:
+          type: string
+          maxLength: 128
     AdminAssignableRole:
       type: string
       enum: [operator, planner, manager, business_manager, admin]

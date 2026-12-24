@@ -157,6 +157,15 @@ public class CatalogService {
 
  @Transactional(readOnly=true) public java.util.List<BatchResponse> batches(Long warehouseId){return batches.findByWarehouseId(warehouseId).stream().map(BatchResponse::from).toList();}
  @Transactional(readOnly = true)
+ public java.util.List<CompatibilityGroupResponse> compatibilityGroups(Long warehouseId) {
+     if (!warehouses.existsById(warehouseId)) {
+         throw new UseCaseException(UseCaseException.Kind.NOT_FOUND, "Warehouse not found");
+     }
+     return groups.findByWarehouseIdOrderByCodeAscIdAsc(warehouseId).stream()
+             .map(CompatibilityGroupResponse::from).toList();
+ }
+
+ @Transactional(readOnly = true)
  public java.util.List<ProductDetailsResponse> productCatalog() {
      return products.findActiveLiveProducts().stream().map(ProductDetailsResponse::from).toList();
  }

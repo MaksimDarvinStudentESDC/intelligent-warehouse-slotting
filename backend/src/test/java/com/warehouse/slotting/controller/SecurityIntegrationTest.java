@@ -42,7 +42,7 @@ class SecurityIntegrationTest {
     static Stream<Arguments> matrix() {
         var warehouse=Set.of(UserRole.operator,UserRole.manager,UserRole.planner);
         var op=Set.of(UserRole.operator); var pl=Set.of(UserRole.planner);
-        var endpoints=List.of(new Endpoint("POST","/api/products",pl),new Endpoint("GET","/api/products/catalog",pl),new Endpoint("PUT","/api/products/1",pl),new Endpoint("POST","/api/products/1/archive",pl),new Endpoint("POST","/api/batches",op),new Endpoint("GET","/api/warehouses/1/batches",warehouse),new Endpoint("GET","/api/warehouses/1/locations",warehouse),new Endpoint("GET","/api/constraints/batches/1/locations/1",op),new Endpoint("GET","/api/recommendations/batches/1",op),new Endpoint("POST","/api/classifications/run",pl),new Endpoint("GET","/api/auth/me",EnumSet.allOf(UserRole.class)),new Endpoint("POST","/api/placements/confirm",op),new Endpoint("GET","/api/warehouses/1/movements",warehouse),new Endpoint("GET","/api/rbac-test-unknown",Set.of()));
+        var endpoints=List.of(new Endpoint("POST","/api/products",pl),new Endpoint("GET","/api/products/catalog",pl),new Endpoint("GET","/api/warehouses/1/compatibility-groups",pl),new Endpoint("PUT","/api/products/1",pl),new Endpoint("POST","/api/products/1/archive",pl),new Endpoint("POST","/api/batches",op),new Endpoint("GET","/api/warehouses/1/batches",warehouse),new Endpoint("GET","/api/warehouses/1/locations",warehouse),new Endpoint("GET","/api/constraints/batches/1/locations/1",op),new Endpoint("GET","/api/recommendations/batches/1",op),new Endpoint("POST","/api/classifications/run",pl),new Endpoint("GET","/api/auth/me",EnumSet.allOf(UserRole.class)),new Endpoint("POST","/api/placements/confirm",op),new Endpoint("GET","/api/warehouses/1/movements",warehouse),new Endpoint("GET","/api/rbac-test-unknown",Set.of()));
         return Arrays.stream(UserRole.values()).flatMap(role->endpoints.stream().map(e->Arguments.of(role,e.method(),e.path(),e.allowed().contains(role)?(e.method().equals("PUT") || (e.method().equals("POST") && !e.path().endsWith("/archive")) ? 400 : 200):403)));
     }
     private void account(UserRole role,boolean active) {
@@ -61,6 +61,20 @@ class SecurityIntegrationTest {
         }
         mvc.perform(request).andExpect(status().is(expected));
     }
+    @Test
+    void plannerCanReadCompatibilityGroupDetails() throws Exception {
+        account(UserRole.planner, true);
+        when(catalog.compatibilityGroups(1L)).thenReturn(List.of(
+                new com.warehouse.slotting.dto.CompatibilityGroupResponse(9L, "FOOD", "Food products")));
+        mvc.perform(get("/api/warehouses/1/compatibility-groups").header("Authorization", "Bearer test-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(9))
+                .andExpect(jsonPath("$[0].code").value("FOOD"))
+                .andExpect(jsonPath("$[0].name").value("Food products"));
+        mvc.perform(get("/api/warehouses/1/compatibility-groups"))
+                .andExpect(status().isUnauthorized());
+    }
+
     @Test
     void plannerCanUpdateAndArchiveProduct() throws Exception {
         account(UserRole.planner, true);

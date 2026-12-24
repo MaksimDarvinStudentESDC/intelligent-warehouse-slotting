@@ -149,6 +149,7 @@ export default function ClassificationPage() {
               id="class-a"
               name="a"
               label="ABC share A (%)"
+              labelHelp="Sets the cumulative pick-count threshold for class A, the most frequently picked products in the selected date range. At 80%, products are assigned to A until their combined picks reach or cross 80% of all picks, not 80% of products. ABC classes help prioritize suitable storage locations."
               type="number"
               min={0.1}
               max={99.9}
@@ -160,6 +161,7 @@ export default function ClassificationPage() {
               id="class-b"
               name="b"
               label="ABC share B (%)"
+              labelHelp="Sets the next band of pick activity after class A. For example, A = 80% and B = 15% sets the cumulative B cutoff at 95%, leaving the remaining 5% band for class C. Increasing B widens this band when A is unchanged. A + B must be less than 100%."
               type="number"
               min={0.1}
               max={99.9}

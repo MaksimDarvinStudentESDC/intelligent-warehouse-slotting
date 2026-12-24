@@ -5,6 +5,14 @@ test('planner creates a product, corrects a duplicate SKU and changes its group'
   page,
 }) => {
   let catalog: Record<string, unknown>[] = [];
+  await page.route('**/api/warehouses/1/compatibility-groups', (route) =>
+    route.fulfill({
+      json: [
+        { id: 9, code: 'FOOD', name: 'Food products' },
+        { id: 10, code: 'GENERAL', name: 'General goods' },
+      ],
+    }),
+  );
   await page.route('**/api/products/catalog', (route) => route.fulfill({ json: catalog }));
   await page.route('**/api/products', async (route) => {
     const data = route.request().postDataJSON();
@@ -51,23 +59,31 @@ test('planner creates a product, corrects a duplicate SKU and changes its group'
     await page.getByLabel(label, { exact: true }).fill(value);
   }
   await expect(page.getByText('Unit volume (dm³): 11.25')).toBeVisible();
-  const group = page.getByLabel('Compatibility group ID', { exact: true });
-  await group.fill('9');
+  const group = page.getByRole('combobox', { name: 'Compatibility group', exact: true });
+  await expect(group).toBeEnabled();
+  await group.fill('food');
+  await page.getByRole('option', { name: 'FOOD — Food products' }).click();
   await page.getByRole('button', { name: 'Create product' }).click();
   await expect(page.getByText('SKU already exists in warehouse')).toBeVisible();
-  await expect(group).toHaveValue('9');
+  await expect(group).toHaveValue('FOOD — Food products');
   await page.getByLabel('SKU', { exact: true }).fill('OAT-2');
   await page.getByRole('button', { name: 'Create product' }).click();
   await expect(page.getByText('OAT-2 created.')).toBeVisible();
   await page.getByRole('button', { name: 'Edit OAT-2' }).click();
-  await expect(group).toHaveValue('9');
+  await expect(group).toHaveValue('FOOD — Food products');
   await expect(page.getByLabel('Warehouse ID')).toHaveCount(0);
-  await group.fill('10');
+  await group.fill('goods');
+  await group.press('ArrowDown');
+  await group.press('Enter');
+  await expect(group).toHaveValue('GENERAL — General goods');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('OAT-2 saved.')).toBeVisible();
 });
 
 test('planner edits and archives an active product', async ({ page }) => {
+  await page.route('**/api/warehouses/1/compatibility-groups', (route) =>
+    route.fulfill({ json: [] }),
+  );
   let product = {
     id: 12,
     warehouseId: 1,

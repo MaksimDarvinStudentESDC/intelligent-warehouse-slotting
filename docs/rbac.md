@@ -31,6 +31,7 @@ Allow means the security layer permits the request; business validation may stil
 | `GET /api/products` | Allow | Allow | Deny | Deny | Deny |
 | `POST /api/products` | Deny | Allow | Deny | Deny | Deny |
 | `GET /api/products/catalog` | Deny | Allow | Deny | Deny | Deny |
+| `GET /api/warehouses/{warehouseId}/compatibility-groups` | Deny | Allow | Deny | Deny | Deny |
 | `PUT /api/products/{productId}` | Deny | Allow | Deny | Deny | Deny |
 | `POST /api/products/{productId}/archive` | Deny | Allow | Deny | Deny | Deny |
 | `POST /api/batches` | Allow | Deny | Deny | Deny | Deny |
@@ -73,12 +74,11 @@ Unauthenticated users must sign in. The UI filters navigation and guards direct 
 
 The import type is one of `products`, `zones`, `locations`, `compat_groups`, `compat_conflicts`, `batches`, or `outbound_history`. Job status is scoped to the user who created the job.
 
-## Future permissions
+## Not implemented
 
 | Capability | Proposed role |
 |---|---|
 | Configure optimization rules | Manager |
-| Manage user accounts (US8.3, Could) | Admin |
 
 ## Verification and change procedure
 
@@ -87,3 +87,5 @@ The manual RBAC matrix covered five roles across nine protected/unknown endpoint
 For every new endpoint, define permitted roles explicitly, add the method/path matcher before the deny-all rule, update both OpenAPI copies and this matrix, and add positive and negative authorization tests. Update frontend permissions only when a corresponding route is introduced or changed. Do not grant broad wildcard access merely to make tests pass.
 
 Stage 8.5: desktop navigation was manually verified for all five roles; direct-route denial, login redirect and mobile navigation were confirmed by the operator of the development environment. Existing automated suites were reported passing.
+
+Latest verification and scope: [NFR3](testing/evidence/nfr3/README.md), [release regression](testing/evidence/final-release/README.md). The business manager can view comparison results; the Locations route is not granted by the current permission matrix.

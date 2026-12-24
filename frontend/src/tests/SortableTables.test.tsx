@@ -96,6 +96,7 @@ it('sorts the catalog by SKU and name without losing its search or actions', asy
     archived: false,
   };
   const calls = mockApi({
+    'GET /api/warehouses/1/compatibility-groups': [],
     'GET /api/products/catalog': [
       { ...common, id: 1, sku: 'SKU-10', name: 'Tea A' },
       { ...common, id: 2, sku: 'SKU-2', name: 'Tea Z' },
@@ -113,7 +114,10 @@ it('sorts the catalog by SKU and name without losing its search or actions', asy
   expect(rowHeaders(region)).toEqual(['SKU-10', 'SKU-2']);
   fireEvent.click(within(region).getByRole('button', { name: 'Edit SKU-2' }));
   expect((screen.getByLabelText('SKU') as HTMLInputElement).value).toBe('SKU-2');
-  expect(calls).toEqual(['GET /api/products/catalog']);
+  expect(calls).toEqual([
+    'GET /api/products/catalog',
+    'GET /api/warehouses/1/compatibility-groups',
+  ]);
 });
 
 it('sorts user accounts by displayed name, role and status without changing actions', async () => {

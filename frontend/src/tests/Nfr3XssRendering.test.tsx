@@ -63,6 +63,7 @@ describe('NFR3 — render untrusted API data as text', () => {
   it('preserves product SKU and name in the catalog and edit form', async () => {
     const sku = markup('SKU');
     mockApi({
+      'GET /api/warehouses/1/compatibility-groups': [],
       'GET /api/products/catalog': [
         {
           id: 1,

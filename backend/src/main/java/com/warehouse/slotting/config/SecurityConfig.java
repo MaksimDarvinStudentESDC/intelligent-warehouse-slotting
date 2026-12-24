@@ -151,7 +151,8 @@ public class SecurityConfig {
                                 "/api/products"
                         ).hasRole("PLANNER")
 
-                        .requestMatchers(HttpMethod.GET, "/api/products/catalog").hasRole("PLANNER")
+                        .requestMatchers(HttpMethod.GET, "/api/products/catalog",
+                                "/api/warehouses/*/compatibility-groups").hasRole("PLANNER")
                         .requestMatchers(HttpMethod.PUT, "/api/products/*").hasRole("PLANNER")
                         .requestMatchers(HttpMethod.POST, "/api/products/*/archive").hasRole("PLANNER")
 

@@ -73,6 +73,7 @@ class OpenApiContractTest {
     @Test
     void batchAndMovementSchemasMatchRecordFields() throws IOException {
         var schemas = (Map<?, ?>) ((Map<?, ?>) specification().get("components")).get("schemas");
+        checkFields(schemas, "CompatibilityGroupResponse", com.warehouse.slotting.dto.CompatibilityGroupResponse.class);
         checkFields(schemas, "BatchResponse", BatchResponse.class);
         checkFields(schemas, "UpdateBatchRequest", UpdateBatchRequest.class);
         checkFields(schemas, "MovementFilterOptions", StockMovementService.FilterOptions.class);

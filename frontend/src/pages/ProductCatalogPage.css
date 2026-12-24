@@ -9,3 +9,32 @@
 .catalog-heading h1 {
   margin: 0;
 }
+
+.compatibility-search {
+  margin-bottom: 0.75rem;
+}
+.compatibility-options {
+  list-style: none;
+  padding: 0.25rem;
+  margin: 0 0 0.5rem;
+  max-height: 14rem;
+  overflow-y: auto;
+  border: 1px solid #718096;
+  border-radius: 0.375rem;
+  background: #fff;
+  color: #172534;
+}
+.compatibility-options [role='option'] {
+  cursor: pointer;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.25rem;
+  overflow-wrap: anywhere;
+}
+.compatibility-options [role='option']:hover,
+.compatibility-options .compatibility-option--active {
+  background: #dceff3;
+  color: #123546;
+}
+.compatibility-options [aria-selected='true'] {
+  font-weight: 600;
+}

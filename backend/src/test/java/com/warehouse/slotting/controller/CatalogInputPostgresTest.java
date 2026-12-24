@@ -47,6 +47,11 @@ class CatalogInputPostgresTest {
             int port = ((ServletWebServerApplicationContext) app).getWebServer().getPort();
             var api = new CatalogApi(client, app.getBean(ObjectMapper.class), "http://127.0.0.1:" + port + "/api");
 
+            // The schema permits one live warehouse; use a simulation warehouse to verify isolation.
+            long otherWarehouse = jdbc.queryForObject(
+                    "insert into warehouses (name, kind) values (?, 'simulation') returning id",
+                    Long.class, "Other group warehouse");
+            verifyCompatibilityGroups(api, jdbc, warehouse, otherWarehouse, planner, operator);
             long productId = verifyProducts(api, jdbc, warehouse, planner);
             long heavyId = api.write("POST", "/products", planner,
                     product(warehouse, "HEAVY", "Heavy product", 100, 100, 100, new BigDecimal("10.000")), 201)
@@ -57,6 +62,29 @@ class CatalogInputPostgresTest {
 
             verifyBatches(api, jdbc, warehouse, operator, productId, heavyId, tinyId);
         }
+    }
+
+    private static void verifyCompatibilityGroups(CatalogApi api, JdbcTemplate jdbc, long warehouse,
+                                                  long otherWarehouse, String planner, String operator) throws Exception {
+        String path = "/warehouses/" + warehouse + "/compatibility-groups";
+        assertEquals(0, api.read(path, planner, 200).size());
+        jdbc.update("insert into compat_groups (warehouse_id, code, name) values (?, ?, ?)",
+                warehouse, "GENERAL", "General goods");
+        long foodId = jdbc.queryForObject(
+                "insert into compat_groups (warehouse_id, code, name) values (?, ?, ?) returning id",
+                Long.class, warehouse, "FOOD", "Food products");
+        jdbc.update("insert into compat_groups (warehouse_id, code, name) values (?, ?, ?)",
+                otherWarehouse, "OTHER", "Other warehouse group");
+        JsonNode groups = api.read(path, planner, 200);
+        assertEquals(2, groups.size());
+        assertEquals(foodId, groups.get(0).path("id").asLong());
+        assertEquals("FOOD", groups.get(0).path("code").asText());
+        assertEquals("Food products", groups.get(0).path("name").asText());
+        assertEquals("GENERAL", groups.get(1).path("code").asText());
+        assertEquals("OTHER", api.read("/warehouses/" + otherWarehouse + "/compatibility-groups",
+                planner, 200).get(0).path("code").asText());
+        api.read(path, operator, 403);
+        api.read("/warehouses/9223372036854775807/compatibility-groups", planner, 404);
     }
 
     private static long verifyProducts(CatalogApi api, JdbcTemplate jdbc, long warehouse, String planner)
@@ -178,6 +206,15 @@ class CatalogInputPostgresTest {
     }
 
     private record CatalogApi(HttpClient client, ObjectMapper mapper, String base) {
+        JsonNode read(String path, String token, int expected) throws Exception {
+            var response = client.send(HttpRequest.newBuilder(URI.create(base + path))
+                            .header("Authorization", "Bearer " + token)
+                            .timeout(Duration.ofSeconds(15)).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(expected, response.statusCode(), () -> path + ": " + response.body());
+            return expected < 400 ? mapper.readTree(response.body()) : null;
+        }
+
         JsonNode write(String method, String path, String token, Map<String, Object> payload, int expected)
                 throws Exception {
             var response = client.send(HttpRequest.newBuilder(URI.create(base + path))

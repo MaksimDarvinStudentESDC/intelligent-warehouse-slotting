@@ -72,6 +72,32 @@ class CatalogServiceTest {
     }
 
     @Test
+    void listsCompatibilityGroupsForRequestedWarehouse() {
+        when(warehouses.existsById(1L)).thenReturn(true);
+        var group = mock(CompatibilityGroup.class);
+        when(group.getId()).thenReturn(9L);
+        when(group.getCode()).thenReturn("FOOD");
+        when(group.getName()).thenReturn("Food products");
+        when(groups.findByWarehouseIdOrderByCodeAscIdAsc(1L)).thenReturn(java.util.List.of(group));
+        assertEquals(java.util.List.of(new com.warehouse.slotting.dto.CompatibilityGroupResponse(
+                9L, "FOOD", "Food products")), service.compatibilityGroups(1L));
+        verify(groups).findByWarehouseIdOrderByCodeAscIdAsc(1L);
+    }
+
+    @Test
+    void compatibilityGroupsRejectUnknownWarehouse() {
+        var error = assertThrows(UseCaseException.class, () -> service.compatibilityGroups(999L));
+        assertEquals(UseCaseException.Kind.NOT_FOUND, error.kind());
+        verifyNoInteractions(groups);
+    }
+
+    @Test
+    void compatibilityGroupsReturnEmptyListForWarehouseWithoutGroups() {
+        when(warehouses.existsById(1L)).thenReturn(true);
+        assertTrue(service.compatibilityGroups(1L).isEmpty());
+    }
+
+    @Test
     void createProduct_savesProductAndCalculatesUnitVolume() {
         when(warehouses.findById(1L)).thenReturn(Optional.of(warehouse));
         when(products.saveAndFlush(any(Product.class)))

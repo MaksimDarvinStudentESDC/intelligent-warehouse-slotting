@@ -12,6 +12,7 @@ import {
   saveStorageZone,
   type AccessTier,
   type LocationInput,
+  type ZoneInput,
 } from '../services/warehouseStructureService';
 
 const tiers = [
@@ -37,58 +38,88 @@ export default function WarehouseStructurePanel({ warehouseId }: { warehouseId: 
   const query = useQuery({ queryKey: key, queryFn: () => getWarehouseStructure(warehouseId) });
   const [zoneId, setZoneId] = useState('');
   const [locationId, setLocationId] = useState('');
+  const [newLocationZoneId, setNewLocationZoneId] = useState('');
   const [zoneRevision, setZoneRevision] = useState(0);
   const [locationRevision, setLocationRevision] = useState(0);
   const zone = query.data?.zones.find((item) => String(item.id) === zoneId);
   const location = query.data?.locations.find((item) => String(item.id) === locationId);
   const [draftVersion, setDraftVersion] = useState<number>();
+  const editingZone = zoneId !== '';
+  const editingLocation = locationId !== '';
+  const unavailableZone = editingZone && !zone;
+  const unavailableLocation = editingLocation && (!location || draftVersion === undefined);
+
   const zoneMutation = useMutation({
-    mutationFn: (form: FormData) =>
-      saveStorageZone(warehouseId, zone?.id ?? null, {
-        code: String(form.get('code')),
-        name: String(form.get('name')),
-        tierToPicking: form.get('picking') as AccessTier,
-        tierToShipping: form.get('shipping') as AccessTier,
-      }),
-    onSuccess: async (saved) => {
+    mutationFn: ({ id, input }: { id: number | null; input: ZoneInput }) =>
+      saveStorageZone(warehouseId, id, input),
+    onSuccess: async (saved, { id }) => {
       await client.invalidateQueries({ queryKey: key });
-      setZoneId(String(saved.id));
+      // A create must never silently turn the next submission into an update.
+      setZoneId(id === null ? '' : String(saved.id));
       setZoneRevision((value) => value + 1);
     },
   });
   const locationMutation = useMutation({
-    mutationFn: (form: FormData) => {
-      const limits = Object.fromEntries(
-        locationFields.map(([key]) => [key, Number(form.get(key))]),
-      );
-      const input = {
-        ...limits,
-        code: String(form.get('code')),
-        zoneId: Number(form.get('zoneId')),
-        active: form.has('active'),
-        version: draftVersion,
-      } as LocationInput;
-      return saveStorageLocation(warehouseId, location?.id ?? null, input);
-    },
-    onSuccess: async (saved) => {
+    mutationFn: ({ id, input }: { id: number | null; input: LocationInput }) =>
+      saveStorageLocation(warehouseId, id, input),
+    onSuccess: async (saved, { id }) => {
       await Promise.all([
         client.invalidateQueries({ queryKey: key }),
         client.invalidateQueries({ queryKey: ['locations'] }),
       ]);
-      setLocationId(String(saved.id));
-      setDraftVersion(saved.version);
+      if (id === null) {
+        setLocationId('');
+        setDraftVersion(undefined);
+        // Keep only the zone for convenient sequential creation.
+        setNewLocationZoneId(String(saved.zoneId));
+      } else {
+        setLocationId(String(saved.id));
+        setDraftVersion(saved.version);
+      }
       setLocationRevision((value) => value + 1);
     },
   });
 
+  function selectZone(id: string) {
+    setZoneId(id);
+    zoneMutation.reset();
+  }
+
+  function selectLocation(id: string) {
+    const selected = query.data?.locations.find((item) => String(item.id) === id);
+    setLocationId(id);
+    setDraftVersion(selected?.version);
+    locationMutation.reset();
+  }
+
   function submitZone(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    zoneMutation.mutate(new FormData(event.currentTarget));
+    if (zoneMutation.isPending || unavailableZone) return;
+    const form = new FormData(event.currentTarget);
+    zoneMutation.mutate({
+      id: editingZone ? Number(zoneId) : null,
+      input: {
+        code: String(form.get('code')),
+        name: String(form.get('name')),
+        tierToPicking: form.get('picking') as AccessTier,
+        tierToShipping: form.get('shipping') as AccessTier,
+      },
+    });
   }
 
   function submitLocation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    locationMutation.mutate(new FormData(event.currentTarget));
+    if (locationMutation.isPending || unavailableLocation) return;
+    const form = new FormData(event.currentTarget);
+    const limits = Object.fromEntries(locationFields.map(([key]) => [key, Number(form.get(key))]));
+    const input = {
+      ...limits,
+      code: String(form.get('code')),
+      zoneId: Number(form.get('zoneId')),
+      active: form.has('active'),
+      ...(editingLocation ? { version: draftVersion } : {}),
+    } as LocationInput;
+    locationMutation.mutate({ id: editingLocation ? Number(locationId) : null, input });
   }
 
   if (query.isPending) return <Spinner label="Loading warehouse structure…" />;
@@ -103,20 +134,30 @@ export default function WarehouseStructurePanel({ warehouseId }: { warehouseId: 
           label="Storage zone"
           value={zoneId}
           disabled={zoneMutation.isPending}
+          hint={
+            unavailableZone
+              ? undefined
+              : zone
+                ? `Editing ${zone.code}. Saving updates this existing zone.`
+                : 'Creating a new zone.'
+          }
+          error={
+            unavailableZone
+              ? 'Selected zone is no longer available. Choose New zone or another zone.'
+              : undefined
+          }
           options={[
             { value: '', label: 'New zone' },
+            ...(unavailableZone ? [{ value: zoneId, label: 'Unavailable zone' }] : []),
             ...query.data.zones.map((item) => ({
               value: String(item.id),
               label: `${item.code} — ${item.name}`,
             })),
           ]}
-          onChange={(event) => {
-            setZoneId(event.target.value);
-            zoneMutation.reset();
-          }}
+          onChange={(event) => selectZone(event.target.value)}
         />
         <form key={`${zoneId}-${zoneRevision}`} onSubmit={submitZone}>
-          <fieldset disabled={zoneMutation.isPending}>
+          <fieldset disabled={zoneMutation.isPending || unavailableZone}>
             <Input
               id="zone-code"
               name="code"
@@ -147,11 +188,31 @@ export default function WarehouseStructurePanel({ warehouseId }: { warehouseId: 
               options={tiers}
               defaultValue={zone?.tierToShipping}
             />
-            <Button type="submit">{zone ? 'Save zone' : 'Create zone'}</Button>
           </fieldset>
+          <div>
+            <Button type="submit" disabled={unavailableZone} loading={zoneMutation.isPending}>
+              {editingZone ? 'Save zone changes' : 'Create zone'}
+            </Button>{' '}
+            {editingZone && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={zoneMutation.isPending}
+                onClick={() => selectZone('')}
+              >
+                Cancel editing zone
+              </Button>
+            )}
+          </div>
         </form>
         {zoneMutation.isError && <Alert tone="error">{zoneMutation.error.message}</Alert>}
-        {zoneMutation.isSuccess && <Alert tone="success">Zone saved.</Alert>}
+        {zoneMutation.isSuccess && (
+          <Alert tone="success">
+            {zoneMutation.variables.id === null
+              ? `Zone ${zoneMutation.data.code} created. Ready to create another zone.`
+              : `Zone ${zoneMutation.data.code} updated.`}
+          </Alert>
+        )}
       </Card>
       <Card className="panel">
         <h2>Manage locations</h2>
@@ -164,24 +225,32 @@ export default function WarehouseStructurePanel({ warehouseId }: { warehouseId: 
               label="Storage location"
               value={locationId}
               disabled={locationMutation.isPending}
+              hint={
+                unavailableLocation
+                  ? undefined
+                  : location
+                    ? `Editing ${location.code}. Saving updates this existing location.`
+                    : 'Creating a new location.'
+              }
+              error={
+                unavailableLocation
+                  ? 'Selected location is unavailable or has no version. Choose New location or select it again.'
+                  : undefined
+              }
               options={[
                 { value: '', label: 'New location' },
+                ...(editingLocation && !location
+                  ? [{ value: locationId, label: 'Unavailable location' }]
+                  : []),
                 ...query.data.locations.map((item) => ({
                   value: String(item.id),
                   label: item.active ? item.code : `${item.code} (inactive)`,
                 })),
               ]}
-              onChange={(event) => {
-                const selected = query.data.locations.find(
-                  (item) => String(item.id) === event.target.value,
-                );
-                setLocationId(event.target.value);
-                setDraftVersion(selected?.version);
-                locationMutation.reset();
-              }}
+              onChange={(event) => selectLocation(event.target.value)}
             />
             <form key={`${locationId}-${locationRevision}`} onSubmit={submitLocation}>
-              <fieldset disabled={locationMutation.isPending}>
+              <fieldset disabled={locationMutation.isPending || unavailableLocation}>
                 <Input
                   id="location-code"
                   name="code"
@@ -191,11 +260,17 @@ export default function WarehouseStructurePanel({ warehouseId }: { warehouseId: 
                   defaultValue={location?.code}
                 />
                 <Select
-                  id="location-zone"
+                  id="manage-location-zone"
                   name="zoneId"
                   label="Storage zone for location"
                   required
-                  defaultValue={location ? String(location.zoneId) : ''}
+                  defaultValue={
+                    location
+                      ? String(location.zoneId)
+                      : query.data.zones.some((item) => String(item.id) === newLocationZoneId)
+                        ? newLocationZoneId
+                        : ''
+                  }
                   options={[
                     { value: '', label: 'Select a storage zone' },
                     ...query.data.zones.map((item) => ({
@@ -222,10 +297,26 @@ export default function WarehouseStructurePanel({ warehouseId }: { warehouseId: 
                   <input name="active" type="checkbox" defaultChecked={location?.active ?? true} />
                   Active
                 </label>
-                <div>
-                  <Button type="submit">{location ? 'Save location' : 'Create location'}</Button>
-                </div>
               </fieldset>
+              <div>
+                <Button
+                  type="submit"
+                  disabled={unavailableLocation}
+                  loading={locationMutation.isPending}
+                >
+                  {editingLocation ? 'Save location changes' : 'Create location'}
+                </Button>{' '}
+                {editingLocation && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={locationMutation.isPending}
+                    onClick={() => selectLocation('')}
+                  >
+                    Cancel editing location
+                  </Button>
+                )}
+              </div>
             </form>
             {locationMutation.isError && (
               <Alert tone="error">{locationMutation.error.message}</Alert>
@@ -246,7 +337,13 @@ export default function WarehouseStructurePanel({ warehouseId }: { warehouseId: 
                 Reload location
               </Button>
             )}
-            {locationMutation.isSuccess && <Alert tone="success">Location saved.</Alert>}
+            {locationMutation.isSuccess && (
+              <Alert tone="success">
+                {locationMutation.variables.id === null
+                  ? `Location ${locationMutation.data.code} created. Ready to create another location.`
+                  : `Location ${locationMutation.data.code} updated.`}
+              </Alert>
+            )}
           </>
         )}
       </Card>
