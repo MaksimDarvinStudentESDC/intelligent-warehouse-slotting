@@ -1,6 +1,0 @@
-run_id,scope,completed_series,recorded_requests,successful_validated,failed,max_series_p95_ms,max_individual_request_ms,consistent,review
-4a5b64d9568a,Baseline occupancy (incomplete),75,7512,7511,1,1561.0996,9054.184,,
-fe7232e766e7,Optimised standard ascending,45,4500,4500,0,200.0256,4043.1958,29,7
-f437af93baa7,Optimised occupancy ascending,81,8100,8100,0,769.5859,6954.8807,46,8
-370d78fd188d,Optimised standard descending,45,4500,4500,0,125.0736,305.7278,24,12
-ed3dff8f9838,Optimised occupancy descending,81,8100,8100,0,242.8628,343.2726,39,15
