@@ -3,8 +3,9 @@ info:
   title: Intelligent Warehouse Slotting Optimization System API
   version: 0.1.0
   description: Documented REST API for the current implementation. Recommendations support nearest_feasible, pick_frequency and
-    weighted_score. ApiExceptionHandler maps business exceptions to HTTP 400, 404 or 409 with a JSON message. Framework
-    errors may use the default Spring Boot body. Protected operations require a JWT Bearer token. Authorization
+    weighted_score. MVC and Bearer authentication/authorization errors use the shared ApiErrorResponse JSON schema.
+    Existing business messages and HTTP statuses are preserved. Errors generated outside the backend handlers
+    (for example by a reverse proxy) may use a different format. Protected operations require a JWT Bearer token. Authorization
     uses the current active account and role in the database. Unspecified endpoints are denied. Use HTTPS outside
     local development.
 servers:
@@ -68,8 +69,14 @@ paths:
                   role: operator
         '400':
           description: Invalid request or password exceeds BCrypt byte limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/auth/me:
     get:
       tags:
@@ -91,6 +98,8 @@ paths:
                 role: operator
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/admin/users:
     get:
       operationId: listUsers
@@ -109,8 +118,18 @@ paths:
                   $ref: '#/components/schemas/AdminUser'
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Admin role required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
     post:
       operationId: createUser
       tags: [Administration]
@@ -132,12 +151,30 @@ paths:
                 $ref: '#/components/schemas/AdminUser'
         '400':
           description: Invalid account fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Admin role required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '409':
           description: Login already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/admin/users/{id}/role:
     put:
       operationId: assignUserRole
@@ -171,14 +208,36 @@ paths:
                 $ref: '#/components/schemas/AdminUser'
         '400':
           description: Invalid role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Admin role required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '404':
           description: Account not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '409':
           description: Admin cannot remove their own administrator role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/admin/users/{id}/deactivate:
     post:
       operationId: deactivateUser
@@ -202,12 +261,30 @@ paths:
                 $ref: '#/components/schemas/AdminUser'
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Admin role required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '404':
           description: Account not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '409':
           description: Admin cannot deactivate their own account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/products:
     get:
       operationId: listActiveProducts
@@ -224,8 +301,18 @@ paths:
                   $ref: '#/components/schemas/ActiveProduct'
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
       summary: List active products in live warehouses
       description: Requires PLANNER or OPERATOR.
       security:
@@ -248,43 +335,56 @@ paths:
                 unitVolumeDm3: 9
                 unitWeightKg: 2.5
         '400':
-          description: Invalid request or compatibility group; response body is determined by Spring Boot error
-            configuration.
+          description: Invalid request or compatibility group.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
               example:
                 timestamp: '2026-11-22T15:44:14.268+00:00'
                 status: 400
                 error: Bad Request
                 path: /api/products
+                message: Invalid request.
+                code: INVALID_INPUT
+                fieldErrors: []
+                requestId: 00000000-0000-4000-8000-000000000001
         '404':
-          description: Warehouse not found; response body is determined by Spring Boot error configuration.
+          description: Warehouse not found.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
               example:
                 timestamp: '2026-11-22T15:44:14.268+00:00'
                 status: 404
                 error: Not Found
                 path: /api/products
+                message: Resource not found.
+                code: NOT_FOUND
+                fieldErrors: []
+                requestId: 00000000-0000-4000-8000-000000000001
         '409':
-          description: SKU already exists in warehouse; response body is determined by Spring Boot error configuration.
+          description: SKU already exists in warehouse.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
               example:
                 timestamp: '2026-11-22T15:44:14.268+00:00'
                 status: 409
                 error: Conflict
                 path: /api/products
+                message: The current state does not allow this operation.
+                code: CONFLICT
+                fieldErrors: []
+                requestId: 00000000-0000-4000-8000-000000000001
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
       requestBody:
         required: true
         content:
@@ -323,8 +423,18 @@ paths:
                   $ref: '#/components/schemas/ProductDetailsResponse'
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/products/{productId}:
     parameters:
     - name: productId
@@ -355,14 +465,36 @@ paths:
                 $ref: '#/components/schemas/ProductDetailsResponse'
         '400':
           description: Invalid product details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '404':
           description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '409':
           description: SKU already exists in this warehouse or product is archived
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/products/{productId}/archive:
     parameters:
     - name: productId
@@ -387,10 +519,24 @@ paths:
                 $ref: '#/components/schemas/ProductDetailsResponse'
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '404':
           description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/batches:
     post:
       tags:
@@ -413,44 +559,56 @@ paths:
                 expiryDate: '2027-11-22'
                 status: AWAITING_PUTAWAY
         '400':
-          description: Invalid request, archived product or expiry date not after receiving date; response body
-            is determined by Spring Boot error configuration.
+          description: Invalid request, archived product or expiry date not after receiving date.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
               example:
                 timestamp: '2026-11-22T15:44:14.268+00:00'
                 status: 400
                 error: Bad Request
                 path: /api/batches
+                message: Invalid request.
+                code: INVALID_INPUT
+                fieldErrors: []
+                requestId: 00000000-0000-4000-8000-000000000001
         '404':
-          description: Product not found; response body is determined by Spring Boot error configuration.
+          description: Product not found.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
               example:
                 timestamp: '2026-11-22T15:44:14.268+00:00'
                 status: 404
                 error: Not Found
                 path: /api/batches
+                message: Resource not found.
+                code: NOT_FOUND
+                fieldErrors: []
+                requestId: 00000000-0000-4000-8000-000000000001
         '409':
-          description: Batch code already exists in warehouse; response body is determined by Spring Boot error
-            configuration.
+          description: Batch code already exists in warehouse.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
               example:
                 timestamp: '2026-11-22T15:44:14.268+00:00'
                 status: 409
                 error: Conflict
                 path: /api/batches
+                message: The current state does not allow this operation.
+                code: CONFLICT
+                fieldErrors: []
+                requestId: 00000000-0000-4000-8000-000000000001
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
       requestBody:
         required: true
         content:
@@ -494,7 +652,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -504,13 +662,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
         '409':
           description: Duplicate batch code or batch no longer awaiting putaway.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/warehouses/{warehouseId}/batches:
     get:
       tags:
@@ -539,16 +699,22 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
               example:
                 timestamp: '2026-11-22T15:44:14.268+00:00'
                 status: 400
                 error: Bad Request
                 path: /api/warehouses/invalid/batches
+                message: Invalid request.
+                code: INVALID_INPUT
+                fieldErrors: []
+                requestId: 00000000-0000-4000-8000-000000000001
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
       parameters:
       - name: warehouseId
         in: path
@@ -590,16 +756,22 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
               example:
                 timestamp: '2026-11-22T15:44:14.268+00:00'
                 status: 400
                 error: Bad Request
                 path: /api/warehouses/invalid/locations
+                message: Invalid request parameter.
+                code: INVALID_PARAMETER
+                fieldErrors: []
+                requestId: 00000000-0000-4000-8000-000000000001
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
       parameters:
       - name: warehouseId
         in: path
@@ -654,32 +826,41 @@ paths:
                   cv: null
                   note: no data
         '400':
-          description: Missing/invalid date range, too long a window, or warehouse is not LIVE; response body is
-            determined by Spring Boot error configuration.
+          description: Missing/invalid date range, too long a window, or warehouse is not LIVE.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
               example:
                 timestamp: '2026-11-22T15:44:14.268+00:00'
                 status: 400
                 error: Bad Request
                 path: /api/classifications/run
+                message: Invalid request.
+                code: INVALID_INPUT
+                fieldErrors: []
+                requestId: 00000000-0000-4000-8000-000000000001
         '404':
-          description: Warehouse not found; response body is determined by Spring Boot error configuration.
+          description: Warehouse not found.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
               example:
                 timestamp: '2026-11-22T15:44:14.268+00:00'
                 status: 404
                 error: Not Found
                 path: /api/classifications/run
+                message: Resource not found.
+                code: NOT_FOUND
+                fieldErrors: []
+                requestId: 00000000-0000-4000-8000-000000000001
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
       requestBody:
         required: true
         content:
@@ -716,31 +897,41 @@ paths:
                 rejectionReasons:
                 - INSUFFICIENT_VOLUME
         '404':
-          description: Batch or location not found; response body is determined by Spring Boot error configuration.
+          description: Batch or location not found.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
               example:
                 timestamp: '2026-11-22T15:44:14.268+00:00'
                 status: 404
                 error: Not Found
                 path: /api/constraints/batches/5/locations/1
+                message: Resource not found.
+                code: NOT_FOUND
+                fieldErrors: []
+                requestId: 00000000-0000-4000-8000-000000000001
         '400':
           description: Invalid numeric path parameter; rejected by Spring MVC.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
               example:
                 timestamp: '2026-11-22T15:44:14.268+00:00'
                 status: 400
                 error: Bad Request
                 path: /api/constraints/batches/invalid/locations/1
+                message: Invalid request parameter.
+                code: INVALID_PARAMETER
+                fieldErrors: []
+                requestId: 00000000-0000-4000-8000-000000000001
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
       parameters:
       - name: batchId
         in: path
@@ -845,30 +1036,41 @@ paths:
                       remainingVolumeDm3: 0
                       remainingWeightKg: 20
         '400':
-          description: Invalid topN (outside 1–100), unknown strategy, or expired batch with any strategy. The
-            error body depends on Spring Boot configuration.
+          description: Invalid topN (outside 1–100), unknown strategy, or expired batch with any strategy.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
               example:
                 timestamp: '2026-11-22T15:44:14.268+00:00'
                 status: 400
                 error: Bad Request
                 path: /api/recommendations/batches/5
+                message: Invalid request.
+                code: INVALID_INPUT
+                fieldErrors: []
+                requestId: 00000000-0000-4000-8000-000000000001
         '404':
-          description: Batch not found. The error body depends on Spring Boot configuration.
+          description: Batch not found.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
               example:
                 timestamp: '2026-11-22T15:44:14.268+00:00'
                 status: 404
                 error: Not Found
                 path: /api/recommendations/batches/5
+                message: Resource not found.
+                code: NOT_FOUND
+                fieldErrors: []
+                requestId: 00000000-0000-4000-8000-000000000001
         '500':
-          description: Internal error, including missing or invalid default configuration; response body is not guaranteed.
+          description: Internal error, including missing or invalid default configuration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -954,23 +1156,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
         '404': &id002
           description: Resource not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
         '409':
           description: Placement conflict (stale recommendation, already placed batch, warehouse mismatch, expired batch (BATCH_EXPIRED) or failed hard constraints)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
         '401': &id003
           $ref: '#/components/responses/Unauthorized'
         '403': &id004
           $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/warehouses/{warehouseId}/movements/filter-options:
     get:
       tags: [Movements]
@@ -994,7 +1198,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1004,7 +1208,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpringBootErrorResponse'
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/warehouses/{warehouseId}/movements:
     get:
       tags:
@@ -1068,6 +1274,8 @@ paths:
         '404': *id002
         '401': *id003
         '403': *id004
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/experiments:
     get:
       operationId: listExperiments
@@ -1087,8 +1295,18 @@ paths:
                   type: object
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
     post:
       operationId: createExperiment
       tags:
@@ -1148,10 +1366,24 @@ paths:
                     format: int64
         '400':
           description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/experiments/{id}:
     get:
       operationId: getExperiment
@@ -1169,8 +1401,18 @@ paths:
                 type: object
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
       parameters:
       - name: id
         in: path
@@ -1197,8 +1439,18 @@ paths:
                   type: object
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
       parameters:
       - name: id
         in: path
@@ -1223,8 +1475,18 @@ paths:
                 type: object
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
       parameters:
       - name: id
         in: path
@@ -1250,9 +1512,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties:
-                  type: string
+                $ref: '#/components/schemas/ApiErrorResponse'
         '200':
           description: OK
           content:
@@ -1261,10 +1521,24 @@ paths:
                 $ref: '#/components/schemas/Structure'
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '404':
           description: Warehouse or requested record not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
       summary: List storage zones and locations
       description: Requires MANAGER.
       security:
@@ -1293,9 +1567,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties:
-                  type: string
+                $ref: '#/components/schemas/ApiErrorResponse'
         '201':
           description: Created
           content:
@@ -1304,12 +1576,30 @@ paths:
                 $ref: '#/components/schemas/ZoneView'
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '404':
           description: Warehouse or requested record not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '409':
           description: Duplicate code or conflicting location state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
       summary: Create storage zone
       description: Requires MANAGER.
       security:
@@ -1344,9 +1634,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties:
-                  type: string
+                $ref: '#/components/schemas/ApiErrorResponse'
         '200':
           description: OK
           content:
@@ -1355,12 +1643,30 @@ paths:
                 $ref: '#/components/schemas/ZoneView'
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '404':
           description: Warehouse or requested record not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '409':
           description: Duplicate code or conflicting location state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
       summary: Update storage zone
       description: Requires MANAGER.
       security:
@@ -1389,9 +1695,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties:
-                  type: string
+                $ref: '#/components/schemas/ApiErrorResponse'
         '201':
           description: Created
           content:
@@ -1400,12 +1704,30 @@ paths:
                 $ref: '#/components/schemas/LocationView'
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '404':
           description: Warehouse or requested record not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '409':
           description: Duplicate code or conflicting location state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
       summary: Create storage location
       description: Requires MANAGER.
       security:
@@ -1440,9 +1762,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties:
-                  type: string
+                $ref: '#/components/schemas/ApiErrorResponse'
         '200':
           description: OK
           content:
@@ -1451,12 +1771,30 @@ paths:
                 $ref: '#/components/schemas/LocationView'
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '404':
           description: Warehouse or requested record not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '409':
           description: Duplicate code or conflicting location state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
       summary: Update storage location
       description: Requires MANAGER. Submit the current location version. An edit cannot decrease capacity or weight below current
         occupancy.
@@ -1508,10 +1846,30 @@ paths:
                 $ref: '#/components/schemas/Accepted'
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '400':
           description: Invalid upload parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '413':
+          description: Upload exceeds the configured request or file size limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
       summary: Submit a CSV import
       description: Requires PLANNER.
       security:
@@ -1550,10 +1908,24 @@ paths:
                 $ref: '#/components/schemas/Job'
         '401':
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '404':
           description: Import job not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
       summary: Read import progress and row errors
       description: Requires PLANNER.
       security:
@@ -1615,10 +1987,24 @@ paths:
                         occurredAt: {type: string, format: date-time}
         '400':
           description: Invalid filters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '401':
           description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '403':
           description: Access denied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   schemas:
     AdminAssignableRole:
@@ -2383,14 +2769,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RecommendationItemResponse'
-    SpringBootErrorResponse:
+    ApiErrorResponse:
       type: object
-      description: Business errors include message; framework errors may use the default Spring Boot response.
+      description: Consistent backend error envelope. Domain messages are backward-compatible; no rejected values
+        or internal exception details are included in framework validation or unexpected error responses.
       properties:
         timestamp:
           type: string
           format: date-time
-          example: '2026-11-22T15:44:14.268+00:00'
         status:
           type: integer
           example: 400
@@ -2399,14 +2785,46 @@ components:
           example: Bad Request
         path:
           type: string
-          example: /api/recommendations/batches/5
+          example: /api/products
         message:
           type: string
+          example: Request validation failed.
+        code:
+          type: string
+          description: Stable category for the error (for example INVALID_INPUT, NOT_FOUND, CONFLICT,
+            VALIDATION_ERROR, MALFORMED_REQUEST, INVALID_PARAMETER, MISSING_PARAMETER, UNAUTHENTICATED,
+            FORBIDDEN, PAYLOAD_TOO_LARGE or INTERNAL_ERROR).
+          example: VALIDATION_ERROR
+        fieldErrors:
+          type: array
+          description: Field-level validation details when available; empty otherwise.
+          items:
+            $ref: '#/components/schemas/ApiFieldError'
+        requestId:
+          type: string
+          format: uuid
+          description: Server-generated identifier of this error occurrence, not a distributed trace ID.
       required:
       - timestamp
       - status
       - error
       - path
+      - message
+      - code
+      - fieldErrors
+      - requestId
+    ApiFieldError:
+      type: object
+      properties:
+        field:
+          type: string
+          example: lengthMm
+        message:
+          type: string
+          example: Must be greater than zero.
+      required:
+      - field
+      - message
     ScoreBreakdown:
       type: object
       description: Normalized score components (0–1), weighted contributions, total and missing-data flags. The
@@ -2700,8 +3118,27 @@ components:
   responses:
     Unauthorized:
       description: Authentication required, invalid or expired token, invalid credentials, or missing/inactive account.
-        Response body is not guaranteed.
+      headers:
+        WWW-Authenticate:
+          description: Bearer challenge when the protected request is rejected by Spring Security.
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
     Forbidden:
-      description: Authenticated account lacks the required role. Response body is not guaranteed.
+      description: Authenticated account lacks the required role.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
+    InternalError:
+      description: Unexpected backend failure. Internal exception details are not returned.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
 security:
 - bearerAuth: []

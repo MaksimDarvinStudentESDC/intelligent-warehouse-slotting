@@ -8,7 +8,7 @@ const all=readFileSync(join(directory,'summary.csv'),'utf8').trim().split(/\r?\n
 });
 for(const pct of new Set(all.map(r=>r.pct))){
 const data=all.filter(r=>r.pct===pct);
-const sizes=[...new Set(data.map(r=>r.x))];
+const sizes=[...new Set(data.map(r=>r.x))].sort((a,b)=>a-b);
 const top=Math.max(4,4*Math.ceil(Math.max(...data.map(r=>r.y))/4));
 const names=['nearest_feasible','pick_frequency','weighted_score'];
 const colors=['#2364aa','#ba4a08','#017665'];
@@ -28,7 +28,7 @@ for(let panel=0;panel<3;panel++){
  }
  for(const n of sizes) svg.push(`<text x="${x(n)}" y="${n===100?435:416}" font-size="13" text-anchor="middle">${n}</text>`);
  names.forEach((s,i)=>{
-   const series=data.filter(r=>r.scenario==='C'+(panel+1)&&r.strategy===s);
+   const series=data.filter(r=>r.scenario==='C'+(panel+1)&&r.strategy===s).sort((a,b)=>a.x-b.x);
    svg.push(`<polyline fill="none" stroke="${colors[i]}" stroke-width="2.6" points="${series.map(r=>x(r.x)+','+y(r.y)).join(' ')}"/>`);
    for(const r of series)svg.push(`<circle cx="${x(r.x)}" cy="${y(r.y)}" fill="${colors[i]}" r="4"><title>${s}, ${r.x} locations: ${r.y} ms</title></circle>`);
  });

@@ -3,9 +3,12 @@
 param(
     [ValidateRange(1024,65535)][int]$Port = 5176,
     [ValidateRange(120,1800)][int]$TimeoutSeconds = 360,
-    [switch]$CheckOnly, [switch]$Smoke, [switch]$Extended, [switch]$Occupancy
+    [switch]$CheckOnly, [switch]$Smoke, [switch]$Extended, [switch]$Occupancy,
+    [switch]$Nfr9,
+    [ValidateSet("Ascending","Descending","Mixed")][string]$Nfr9Order = "Ascending"
 )
 if (($Smoke -and $Extended) -or ($Occupancy -and ($Smoke -or $Extended))) { throw "Choose only one performance mode." }
+if (!$Nfr9 -and $Nfr9Order -ne "Ascending") { throw "Nfr9Order requires -Nfr9." }
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -118,11 +121,15 @@ try {
     Set-RunVariable 'NFR_PORT' "$Port"
     Set-RunVariable 'NFR_PROJECT' $project
     Set-RunVariable 'IMAGE_TAG' $project
-    $compose = @('compose','--project-directory',$root,'--project-name',$project,'--env-file',(Join-Path $PSScriptRoot '.env.nfr.example'),'-f',(Join-Path $root 'docker-compose.yml'),'-f',(Join-Path $PSScriptRoot 'docker-compose.nfr.yml'),'-f',(Join-Path $PSScriptRoot 'performance/overlay.yml'))
+    $perfOverlay = if ($Nfr9) { 'performance/nfr9-overlay.yml' } else { 'performance/overlay.yml' }
+    $compose = @('compose','--project-directory',$root,'--project-name',$project,'--env-file',(Join-Path $PSScriptRoot '.env.nfr.example'),'-f',(Join-Path $root 'docker-compose.yml'),'-f',(Join-Path $PSScriptRoot 'docker-compose.nfr.yml'),'-f',(Join-Path $PSScriptRoot $perfOverlay))
     $stage = 'isolation checks'
     $config = Invoke-NfrCompose @('config','--format','json') | Out-String | ConvertFrom-Json
     $svc = $config.services
-    Require-Condition (($svc.postgres.command -join ' ') -eq 'postgres -c shared_preload_libraries=pg_stat_statements') 'Missing SQL monitoring'
+    $expectedPgCommand = if ($Nfr9) {
+        @('postgres','-c','shared_preload_libraries=pg_stat_statements,auto_explain','-c','log_line_prefix=%m [%p] %u@%d ')
+    } else { @('postgres','-c','shared_preload_libraries=pg_stat_statements') }
+    Require-Condition (($svc.postgres.command -join '|') -ceq ($expectedPgCommand -join '|')) 'Missing SQL monitoring or unexpected PostgreSQL configuration'
     Require-Condition ($config.name -ceq $project -and ($svc.PSObject.Properties.Name | Sort-Object) -join ',' -eq 'backend,frontend,postgres') 'Unexpected project or services'
     Require-Condition ($svc.postgres.container_name -ceq "$project-db" -and $svc.postgres.environment.POSTGRES_DB -ceq $database -and $svc.backend.environment.DB_URL -ceq "jdbc:postgresql://postgres:5432/$database") 'DB isolation failed'
     Require-Condition ($config.volumes.warehouse_postgres_data.name -ceq $volume -and @($config.volumes.PSObject.Properties).Count -eq 1) 'Volume isolation failed'
@@ -173,7 +180,18 @@ COMMIT;
         $directory = Join-Path (Split-Path $report) $project
         New-Item -ItemType Directory -Path $directory | Out-Null
         $mode = if ($Smoke) { 'smoke' } elseif ($Extended) { 'extended' } elseif ($Occupancy) { 'occupancy' } else { 'full' }
-        $info = @{directory=$directory; docker=$docker; endpoint=$endpoint; project=$project; url=$url; login=$login; password=$password; mode=$mode}
+        $info = @{directory=$directory; docker=$docker; endpoint=$endpoint; project=$project; url=$url; login=$login; password=$password; mode=$mode; nfr9=[bool]$Nfr9; order=$Nfr9Order}
+        if ($Nfr9) {
+            $git = (Get-Command git -CommandType Application | Select-Object -First 1).Source
+            $sha = & $git -C $root rev-parse HEAD
+            Require-Condition ($LASTEXITCODE -eq 0 -and $sha -match '^[0-9a-f]{40,64}$') 'Cannot identify current Git revision'
+            $trackedStatus = @(& $git -C $root status --porcelain --untracked-files=no)
+            Require-Condition ($LASTEXITCODE -eq 0) 'Cannot inspect tracked status'
+            # Names/status only, never diff contents, .env or environment secrets.
+            $info.revision = [string]$sha
+            $info.trackedStatus = $trackedStatus
+            Record-Result "NFR9 diagnostic mode | order $Nfr9Order | source HEAD $sha | tracked changes $($trackedStatus.Count)"
+        }
         # Only send ASCII over stdin on Windows PowerShell. Resolve paths from a UTF-8 payload.
         $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($info | ConvertTo-Json -Compress)))
         $payload | & $node (Join-Path $PSScriptRoot 'performance/measure.mjs')

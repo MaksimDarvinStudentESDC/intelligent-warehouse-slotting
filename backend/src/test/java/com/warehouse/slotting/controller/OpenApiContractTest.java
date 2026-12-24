@@ -1,5 +1,6 @@
 package com.warehouse.slotting.controller;
 
+import com.warehouse.slotting.dto.ApiErrorResponse;
 import com.warehouse.slotting.dto.BatchResponse;
 import com.warehouse.slotting.dto.UpdateBatchRequest;
 import com.warehouse.slotting.service.StockMovementService;
@@ -76,6 +77,35 @@ class OpenApiContractTest {
         checkFields(schemas, "UpdateBatchRequest", UpdateBatchRequest.class);
         checkFields(schemas, "MovementFilterOptions", StockMovementService.FilterOptions.class);
         checkFields(schemas, "MovementFilterOption", StockMovementService.FilterOption.class);
+    }
+
+    @Test
+    void allDocumentedErrorsUseTheSharedEnvelope() throws IOException {
+        var spec = specification();
+        var components = (Map<?, ?>) spec.get("components");
+        var schemas = (Map<?, ?>) components.get("schemas");
+        checkFields(schemas, "ApiErrorResponse", ApiErrorResponse.class);
+        checkFields(schemas, "ApiFieldError", ApiErrorResponse.FieldError.class);
+        var sharedResponses = (Map<?, ?>) components.get("responses");
+        var paths = (Map<?, ?>) spec.get("paths");
+        paths.forEach((path, operations) -> ((Map<?, ?>) operations).forEach((method, definition) -> {
+            if (!(definition instanceof Map<?, ?> operation)
+                    || !(operation.get("responses") instanceof Map<?, ?> responses)) return;
+            assertThat(responses.containsKey("500")).as("%s %s has a documented 500", method, path).isTrue();
+            responses.forEach((status, response) -> {
+                if (!status.toString().matches("[45]\\d{2}")) return;
+                var resolved = (Map<?, ?>) response;
+                if (resolved.containsKey("$ref")) {
+                    var ref = resolved.get("$ref").toString();
+                    resolved = (Map<?, ?>) sharedResponses.get(ref.substring(ref.lastIndexOf('/') + 1));
+                }
+                var content = (Map<?, ?>) resolved.get("content");
+                var json = (Map<?, ?>) content.get("application/json");
+                var schema = (Map<?, ?>) json.get("schema");
+                assertThat(schema.get("$ref")).as("%s %s %s", method, path, status)
+                        .isEqualTo("#/components/schemas/ApiErrorResponse");
+            });
+        }));
     }
 
     private void checkFields(Map<?, ?> schemas, String name, Class<?> record) {

@@ -1,114 +1,144 @@
-# API Error Handling and HTTP Responses
+# API error handling and HTTP responses
 
-## Scope
+## Scope and compatibility
 
-This guide describes the current backend implementation and the JSON error format observed during manual testing on 22 November 2026. The implementation was reviewed against `ApiExceptionHandler.java`, `UseCaseException.java`, the service classes and `ApiExceptionHandlerTest.java`.
+The backend uses one JSON envelope for business exceptions, Spring MVC request/validation
+errors, explicit HTTP status exceptions, handled unexpected MVC failures, and Spring
+Security Bearer authentication/authorization failures. Existing endpoints, success
+responses, HTTP status codes and `UseCaseException.message` values remain unchanged.
+The frontend can continue using HTTP status and `message`. This is an additive change
+to the existing error format, not a new API version or RFC 9457 Problem Details contract.
 
-## Centralized business exception handling
+The contract covers responses produced by these backend handlers. Errors generated
+before the handlers (for example by a reverse proxy, servlet container, or unexpected
+failure in a filter outside the handled Bearer failure path), or after a response
+is committed, may have a different format. Clients must retain their generic fallback.
 
-`ApiExceptionHandler` is a `@RestControllerAdvice` that handles `UseCaseException` and returns `ResponseEntity<BusinessError>` with timestamp, status, error, path and message.
+## Shared envelope
 
-| Exception kind | HTTP status |
-|---|---|
-| `INVALID_INPUT` | 400 Bad Request |
-| `NOT_FOUND` | 404 Not Found |
-| `CONFLICT` | 409 Conflict |
-
-Spring MVC also rejects malformed JSON, invalid parameter types and applicable Bean Validation failures with HTTP 400. These are not necessarily `UseCaseException` instances.
-
-## JSON error response
-
-For requests accepting JSON, the default Spring Boot error response observed in the development environment is:
+Example (illustrative, not a captured request):
 
 ```json
 {
-  "timestamp": "2026-11-22T15:44:14.268+00:00",
+  "timestamp": "2026-12-23T12:00:00Z",
   "status": 400,
   "error": "Bad Request",
-  "path": "/api/recommendations/batches/5"
+  "path": "/api/products",
+  "message": "Request validation failed: lengthMm: Must be greater than zero.",
+  "code": "VALIDATION_ERROR",
+  "fieldErrors": [
+    {
+      "field": "lengthMm",
+      "message": "Must be greater than zero."
+    }
+  ],
+  "requestId": "00000000-0000-4000-8000-000000000001"
 }
 ```
 
-| Field | Type | Meaning |
-|---|---|---|
-| `timestamp` | date-time string | Time of error |
-| `status` | integer | HTTP status code |
-| `error` | string | General HTTP error label |
-| `path` | string | Request path |
+| Field | Meaning |
+|---|---|
+| `timestamp` | ISO-8601 UTC timestamp at error construction |
+| `status` | Actual HTTP response status |
+| `error` | Standard status label |
+| `path` | Request URI without the query string |
+| `message` | Public reason; existing business messages remain unchanged |
+| `code` | Machine-readable error category, not an individual business reason |
+| `fieldErrors` | Field names and safe messages when available; otherwise an empty array |
+| `requestId` | Server-generated UUID for this error occurrence; included in unexpected-error logs |
 
-Business exceptions now serialize `message` explicitly. Framework validation and security errors may have a different body; clients must not assume `message`, `details`, `code` or `fieldErrors` are always present. Content negotiation and deployment settings may affect the response format. The API does not currently guarantee a Problem Details (RFC 9457) response.
+The `requestId` is not a distributed trace ID and does not implement distributed tracing.
 
-## Endpoint status codes
+## Status and code mapping
 
-| Endpoint | Success | Documented client errors |
-|---|---|---|
-| POST `/api/auth/login` | 200 | 400, 401 |
-| GET `/api/auth/me` | 200 | 401 |
-| POST `/api/products` | 201 | 400, 404, 409 |
-| POST `/api/batches` | 201 | 400, 404, 409 |
-| GET `/api/warehouses/{warehouseId}/batches` | 200 | 400 (invalid parameter type) |
-| GET `/api/warehouses/{warehouseId}/locations` | 200 | 400 (invalid parameter type) |
-| GET `/api/constraints/batches/{batchId}/locations/{locationId}` | 200 | 400, 404 |
-| GET `/api/recommendations/batches/{batchId}` | 200 | 400, 404 |
-| POST `/api/classifications/run` | 201 | 400, 404 |
-| POST `/api/placements/confirm` | 201 | 400, 404, 409 |
-| GET `/api/warehouses/{warehouseId}/movements` | 200 | 400, 404 |
+| Condition | HTTP | Example code |
+|---|---:|---|
+| Invalid business input | 400 | `INVALID_INPUT` |
+| Bean Validation | 400 | `VALIDATION_ERROR` |
+| Missing/malformed JSON or incompatible JSON value | 400 | `MALFORMED_REQUEST` |
+| Wrong query or path parameter type | 400 | `INVALID_PARAMETER` |
+| Missing required request parameter or multipart part | 400 | `MISSING_PARAMETER` / `MISSING_PART` |
+| Missing/invalid Bearer token or rejected credentials | 401 | `UNAUTHENTICATED` |
+| Insufficient permissions | 403 | `FORBIDDEN` |
+| Business resource not found | 404 | `NOT_FOUND` |
+| Unsupported HTTP method | 405 | `METHOD_NOT_ALLOWED` |
+| Unsupported response media type | 406 | `NOT_ACCEPTABLE` |
+| Business conflict or stale recommendation | 409 | `CONFLICT` |
+| Upload exceeds configured size limit | 413 | `PAYLOAD_TOO_LARGE` |
+| Unsupported request media type | 415 | `UNSUPPORTED_MEDIA_TYPE` |
+| Unexpected handled server failure | 500 | `INTERNAL_ERROR` |
 
-Unexpected server failures may produce HTTP 500. No custom 500 response contract is defined. Protected endpoints require a valid Bearer JWT. Missing or invalid tokens and inactive or missing accounts produce 401; authenticated accounts without the required role receive 403. Login returns 401 for invalid credentials and 400 for invalid input. Security errors do not guarantee the JSON structure described above. The public login endpoint does not require a token.
+Other framework HTTP statuses are preserved when handled and mapped to an appropriate
+status category. Explicit service-level client error reasons are retained; framework
+parser, binding and unexpected server exception details are not returned.
 
-## Business exception messages
+## Implementation and security
 
-The following messages are taken from the service implementation. They describe server-side exception reasons, not guaranteed JSON fields.
+- `ApiErrorResponse`: shared record and status/message mapping.
+- `ApiExceptionHandler`: `@RestControllerAdvice` extending Spring MVC's
+  `ResponseEntityExceptionHandler`. It retains framework headers (including `Allow`
+  for 405) and uses the shared envelope. Local validation handlers in both
+  user-administration and warehouse-structure controllers have been removed.
+- `ApiSecurityErrorWriter`: applies the same envelope before MVC while delegating
+  Bearer challenge/status handling to Spring Security; error descriptions from JWT
+  processing are not exposed in the response or challenge.
+- Field validation reports field names, not rejected values, raw parser diagnostics,
+  or validator arguments. Unexpected failures return a generic message, with a
+  structured log containing `request_id`, status and exception type, not exception
+  messages or stack traces.
 
-| Operation | Status | Exception message |
-|---|---|---|
-| Create product | 400 | Compatibility group not found in warehouse |
-| Create product | 404 | Warehouse not found |
-| Create product | 409 | SKU already exists in warehouse |
-| Register batch | 400 | Archived product cannot receive batches |
-| Register batch | 400 | Expiry date must be after receiving date |
-| Register batch | 404 | Product not found |
-| Register batch | 409 | Batch code already exists in warehouse |
-| Check constraints | 404 | Batch not found / Location not found |
-| Recommendations | 400 | topN must be between 1 and 100 |
-| Recommendations | 400 | Unsupported strategy: followed by the requested strategy |
-| Recommendations (all strategies) | 400 | Expired batch cannot be ranked |
-| Recommendations | 404 | Batch not found |
-| Classification | 400 | Invalid warehouse or date range |
-| Classification | 400 | Window must not exceed 3651 days |
-| Classification | 400 | Persisted classification runs are supported only for LIVE warehouses |
-| Classification | 404 | Warehouse not found |
+The authentication and RBAC policy is unchanged. For protected requests a 401
+continues to use a Bearer challenge; a malformed Bearer request retains the status
+chosen by the framework. Invalid credentials submitted to the login endpoint do
+not reveal whether an account exists. Do not retry 403 with unchanged permissions.
 
-## Business rejection is not an HTTP error
+## Business errors and client handling
 
-A constraint check may return HTTP 200 with `feasible: false` and rejection reasons such as `INSUFFICIENT_VOLUME` or `INSUFFICIENT_WEIGHT_CAPACITY`. This is a successful evaluation, not a failed request. A feasible result has `feasible: true` and an empty `rejectionReasons` array.
+The existing business messages remain the public reasons used by the UI. Examples:
 
-## Verification evidence
+| Operation | Status | Message |
+|---|---:|---|
+| Create product with existing SKU | 409 | SKU already exists in warehouse |
+| Create a batch with a duplicate code | 409 | Batch code already exists in warehouse |
+| Recommendation for an expired batch | 400 | Expired batch cannot be ranked |
+| Unknown batch | 404 | Batch not found |
+| Placement conflict | 409 | STALE_RECOMMENDATION / BATCH_EXPIRED / BATCH_NOT_AWAITING_PUTAWAY |
 
-| Scenario | Expected status | Evidence |
-|---|---|---|
-| Negative product length | 400 | Manual test N1 passed |
-| Zero batch quantity | 400 | Manual test N2 passed |
-| Missing batch in constraint check | 404 | Manual test N3 passed |
-| Recommendation topN=0 | 400 | Manual test N4 passed |
-| INVALID_INPUT / NOT_FOUND / CONFLICT mapping | 400 / 404 / 409 | Parameterized handler test in repository |
+A hard-constraint check that successfully evaluates an infeasible location remains
+a **200** response with `feasible: false` and rejection reasons. It is not an
+HTTP error. CSV submissions continue returning **202** with the job ID; row-level
+import errors and asynchronous job failures remain in the job status response.
 
-The handler test checks HTTP status and the serialized `message` using MockMvc. Duplicate SKU and batch-code responses are implemented, but a successful live database integration test for these scenarios is not established by this review.
+Use the HTTP status first and the public message/error category as supplementary
+information. For 409 on stale recommendations, refresh the recommendations and
+select a location again. An expired or already placed batch must not be placed again.
+Do not parse server exception messages or assume the frontend always receives JSON
+from intermediaries.
 
-## Client handling
+## Verification
 
-Use the HTTP status as the primary error signal. For 401, reauthenticate; for 403, check the required role rather than retrying with the same credentials. For 400, correct input; for 404, verify resource identifiers; for 409, inspect the business reason before retrying. Display a general fallback message if no detailed message is returned. Do not treat a successful constraint rejection as an HTTP failure.
+Run the focused checks from `backend/`:
 
-## Swagger UI and contract maintenance
+```shell
+mvn -B -ntp -Dtest=ApiExceptionHandlerTest,SecurityIntegrationTest,OpenApiContractTest,PlacementControllerWebIntegrationTest,RecommendationControllerWebIntegrationTest,StockMovementControllerWebIntegrationTest test
+```
 
-The canonical specification is [openapi.yaml](./openapi.yaml). Keep the served copy at `backend/src/main/resources/static/openapi.yaml` identical. Swagger UI is available at `http://localhost:8080/swagger-ui.html` when the backend is running.
+Then run the full build with Java 25 and an isolated PostgreSQL test database
+or Docker:
 
-See [Getting Started](./README.md), [Integration Tutorial](./integration-tutorial.md) and [API Validation Results](./validation-results.md).
+```shell
+mvn -B -ntp clean verify
+```
 
-A future enhancement could introduce a stable machine-readable error code and field-level validation details. Such a change requires coordinated backend, test and OpenAPI updates.
+Verify that no database tests are skipped and that the 80% JaCoCo line-coverage gate
+passes. The tests exercise business 400/404/409 mapping, validation, malformed JSON,
+missing/invalid parameters, 405 and its Allow header, 415, 413, sanitized 500 responses,
+Bearer challenges and 401/403 envelopes. The OpenAPI contract test verifies that
+all documented 4xx/5xx responses reference the same schema and that the schema
+properties match the response records.
 
-## Placement conflicts
-
-`BATCH_EXPIRED`, `STALE_RECOMMENDATION`, `WAREHOUSE_MISMATCH`, `BATCH_NOT_AWAITING_PUTAWAY` and hard-constraint rejection reasons are returned as HTTP 409 business messages. Refresh recommendations for the same registered batch and explicitly select a location again for recoverable conflicts. An already placed batch must not be confirmed again. Movement history currently displays raw JSON for some errors; friendly formatting is deferred.
-
-An expired batch has an expiry date strictly before the evaluation date. Expiry today is accepted by the expiry policy. Do not retry placement of an expired batch; refreshing recommendations cannot resolve expiry.
+See the [API error handling verification evidence](../testing/evidence/api-error-handling/README.md),
+[API contract](openapi.yaml), [Getting Started](README.md) and
+[Integration Tutorial](integration-tutorial.md). The historical
+[API Validation Results](validation-results.md) describe their original test run;
+they are not evidence of this updated error contract.

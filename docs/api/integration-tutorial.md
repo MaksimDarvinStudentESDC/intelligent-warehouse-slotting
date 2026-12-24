@@ -312,16 +312,25 @@ A product without movement history can return `xyzClass: null` and `cv: null`; d
 | `GET /api/constraints/batches/999999/locations/1` | Unknown batch ID | `404 Not Found` |
 | `GET /api/recommendations/batches/5?topN=0` | `topN=0` | `400 Bad Request` |
 
-The observed error body uses Spring Boot's standard fields (`timestamp`, `status`, `error`, `path`) and generally does not identify the invalid field. For example:
+The statuses above are historical manual-test results. The updated backend now uses
+a shared error envelope for business errors, validation errors and handled security
+failures. The following is an illustrative current response:
 
 ```json
 {
-  "timestamp": "2026-11-22T15:44:14.268+00:00",
+  "timestamp": "2026-12-23T12:00:00Z",
   "status": 400,
   "error": "Bad Request",
-  "path": "/api/recommendations/batches/5"
+  "path": "/api/recommendations/batches/5",
+  "message": "topN must be between 1 and 100",
+  "code": "INVALID_INPUT",
+  "fieldErrors": [],
+  "requestId": "00000000-0000-4000-8000-000000000001"
 }
 ```
+
+See [API error handling](error-handling.md) for all fields and behaviour. External
+proxies or errors outside the backend handlers can return another response format.
 
 
 ## Completion checklist

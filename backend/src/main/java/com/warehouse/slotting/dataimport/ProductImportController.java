@@ -1,5 +1,6 @@
 package com.warehouse.slotting.dataimport;
 
+import com.warehouse.slotting.tracing.WarehouseSpan;
 import java.io.IOException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -25,6 +26,7 @@ public class ProductImportController {
 
     public record Accepted(long id) {}
 
+    @WarehouseSpan("warehouse.import.submit")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Accepted submit(@PathVariable ProductImportService.Type type, @RequestParam long warehouseId, @RequestParam MultipartFile file,

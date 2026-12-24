@@ -24,6 +24,10 @@ docker compose -p warehouse-monitoring-local ps
 
 Открой [Grafana](http://127.0.0.1:3001), войди как `admin`. На дашборде **Warehouse Slotting Backend** дождись `up = 1`. Метрики Linux-хоста проверяются отдельно на EC2.
 
+## Tracing (Tempo)
+
+The monitoring stack also includes Warehouse Tempo, a private OTLP HTTP receiver and trace data source. See [distributed tracing](../docs/architecture/distributed-tracing.md) for sampling, local and EC2 verification, trace-to-log correlation, resource requirements and limitations. Preserve the existing monitoring project and volumes when updating.
+
 ## Метрики и логи на EC2
 
 Перенеси обновлённую папку `monitoring` на EC2, сохранив существующий `.env`. На сервере стандартные имена приложения уже заданы в Compose. При нестандартных именах укажи `WAREHOUSE_APP_PROJECT` и `WAREHOUSE_APP_NETWORK` в `.env`.

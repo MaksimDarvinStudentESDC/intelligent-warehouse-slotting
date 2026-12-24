@@ -1,0 +1,4 @@
+CACHE_EVIDENCE requests=20 uncached_config_queries=20 cached_config_queries=1 hits=19 misses=1
+CACHE_METRIC cache_gets_total{cache="weightedScoreConfig",cache_manager="cacheManager",name="weightedScoreConfig",result="hit"} 19.0
+CACHE_METRIC cache_gets_total{cache="weightedScoreConfig",cache_manager="cacheManager",name="weightedScoreConfig",result="miss"} 1.0
+CACHE_METRIC cache_size{cache="weightedScoreConfig",cache_manager="cacheManager",name="weightedScoreConfig"} 1.0

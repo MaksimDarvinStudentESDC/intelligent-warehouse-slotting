@@ -1,6 +1,5 @@
 package com.warehouse.slotting.service;
 
-import com.warehouse.slotting.dto.RecommendationItemResponse;
 import com.warehouse.slotting.entity.*;
 import com.warehouse.slotting.repository.LatestProductClassificationRepository;
 import com.warehouse.slotting.repository.LatestProductClassificationRepository.ProductClasses;
@@ -15,7 +14,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/** Compares two ranking strategies on identical pre-filtered feasible candidates. */
+/** Compares distinct ranking decisions on identical feasible candidates.
+ * Shared ordering/limit/empty behavior is checked in the individual strategy and parity tests.
+ */
 class StrategyComparisonTest {
     private static final EvaluationContext CONTEXT = new EvaluationContext(java.time.LocalDate.of(2026, 11, 29));
     private NearestFeasibleStrategy nearest;
@@ -55,10 +56,6 @@ class StrategyComparisonTest {
         return l;
     }
 
-    private static List<Long> ids(List<RecommendationItemResponse> items) {
-        return items.stream().map(RecommendationItemResponse::locationId).toList();
-    }
-
     @Test
     void sameFeasibleLocationsCanProduceDifferentFirstRecommendations() {
         // C-class product: intermediate distance and tighter volume fit can beat nearest.
@@ -80,30 +77,6 @@ class StrategyComparisonTest {
     }
 
     @Test
-    void bothStrategiesRespectTopNAndReturnOnlyInputCandidates() {
-        var candidates = List.of(
-                location(1, "A", "10", "10", "100", "0"),
-                location(2, "B", "25", "25", "10", "0"),
-                location(3, "C", "40", "40", "100", "0"));
-        for (RankingStrategy strategy : List.of(nearest, weighted)) {
-            var result = strategy.rank(batch, candidates, 2, CONTEXT);
-            assertEquals(2, result.size(), strategy.key());
-            assertEquals(List.of(1, 2), result.stream().map(RecommendationItemResponse::rank).toList());
-            assertTrue(List.of(1L, 2L, 3L).containsAll(ids(result)));
-            assertEquals(2, ids(result).stream().distinct().count());
-        }
-    }
-
-    @Test
-    void identicalDistancesAndVolumeFitsProduceConsistentOrder() {
-        var first = location(1, "A", "20", "20", "20", "0");
-        var second = location(2, "B", "20", "20", "20", "0");
-        var candidates = List.of(second, first);
-        assertEquals(List.of(1L, 2L), ids(nearest.rank(batch, candidates, 5, CONTEXT)));
-        assertEquals(List.of(1L, 2L), ids(weighted.rank(batch, candidates, 5, CONTEXT)));
-    }
-
-    @Test
     void onlyWeightedStrategySwitchesToShippingDistance() {
         when(product.getOutboundFlow()).thenReturn(OutboundFlow.SHIPPING);
         var a = location(1, "A", "5", "60", "20", "0");
@@ -113,11 +86,5 @@ class StrategyComparisonTest {
         assertEquals(2L, weighted.rank(batch, candidates, 1, CONTEXT).getFirst().locationId());
         assertEquals(0, new BigDecimal("5").compareTo(
                 weighted.rank(batch, candidates, 1, CONTEXT).getFirst().distanceMeters()));
-    }
-
-    @Test
-    void bothStrategiesReturnEmptyForNoFeasibleCandidates() {
-        assertTrue(nearest.rank(batch, List.of(), 5, CONTEXT).isEmpty());
-        assertTrue(weighted.rank(batch, List.of(), 5, CONTEXT).isEmpty());
     }
 }

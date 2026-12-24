@@ -2,7 +2,7 @@
   "uid": "warehouse-backend",
   "title": "Warehouse Slotting Backend",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "30s",
   "time": {
     "from": "now-1h",
@@ -191,6 +191,76 @@
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Strategy config cache requests",
+      "description": "Cumulative hits and misses per backend process; counters reset on restart.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "warehouse-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "cache_gets_total{job=\"warehouse-backend\",cache=\"weightedScoreConfig\"}",
+          "legendFormat": "{{result}} ({{instance}})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "warehouse-prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Strategy config cached entries",
+      "description": "Estimated size of the local cache; maximum one entry. Expired entries may be removed lazily.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "warehouse-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "cache_size{job=\"warehouse-backend\",cache=\"weightedScoreConfig\"}",
+          "legendFormat": "{{instance}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "warehouse-prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0
         },
         "overrides": []
       }

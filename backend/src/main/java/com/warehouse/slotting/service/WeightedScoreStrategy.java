@@ -1,5 +1,6 @@
 package com.warehouse.slotting.service;
 
+import com.warehouse.slotting.tracing.WarehouseSpan;
 import com.warehouse.slotting.exception.UseCaseException;
 import com.warehouse.slotting.dto.RecommendationItemResponse;
 import com.warehouse.slotting.entity.Batch;
@@ -34,6 +35,7 @@ public class WeightedScoreStrategy implements RankingStrategy {
     }
 
     @Override
+    @WarehouseSpan("warehouse.rank.weighted_score")
     public List<RecommendationItemResponse> rank(Batch batch, List<Location> feasible, int topN, EvaluationContext context) {
         OutboundFlow flow = batch.getProduct().getOutboundFlow();
         LocalDate evaluationDate = context.evaluationDate();
@@ -68,17 +70,20 @@ public class WeightedScoreStrategy implements RankingStrategy {
                 .orElse(0.0);
 
         record Scored(Location location, WeightedScoreCalculator.ScoreBreakdown score) {}
-        List<Scored> sorted = feasible.stream().map(l -> new Scored(l, calculator.calculate(
-                distance(l, flow), bounds, abc, xyz, batch.getExpiryDate(), evaluationDate,
-                batch.getVolumeDm3(),
-                l.getVolumeCapacityDm3().subtract(l.getOccupiedVolumeDm3()),
-                urgent ? PickFrequencyZoneResolver.resolveLocationTier(l, flow) : null, proximityShare)))
-                .sorted(order((Scored s) -> s.score().total(), s -> distance(s.location(), flow), s -> s.location().getId()))
-                .toList();
+        // Compute every feasible candidate's score once, retaining only the best topN.
+        // Distance bounds above still include ALL feasible locations.
+        List<Scored> selected = TopNSelector.selectMapped(feasible, topN,
+                l -> new Scored(l, calculator.calculate(
+                        distance(l, flow), bounds, abc, xyz, batch.getExpiryDate(), evaluationDate,
+                        batch.getVolumeDm3(),
+                        l.getVolumeCapacityDm3().subtract(l.getOccupiedVolumeDm3()),
+                        urgent ? PickFrequencyZoneResolver.resolveLocationTier(l, flow) : null, proximityShare)),
+                order((Scored s) -> s.score().total(),
+                        s -> distance(s.location(), flow), s -> s.location().getId()));
         return IntStream
-                .range(0, Math.min(topN, sorted.size()))
+                .range(0, selected.size())
                 .mapToObj(index -> {
-                    Scored item = sorted.get(index);
+                    Scored item = selected.get(index);
                     var s = item.score();
                     String explanation = "Passes hard constraints; weighted score uses distance, ABC/XYZ, "
                             + "expiry accessibility and volume fit"

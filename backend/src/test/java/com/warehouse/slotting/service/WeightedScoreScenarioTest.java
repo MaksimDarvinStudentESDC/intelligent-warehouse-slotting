@@ -7,7 +7,9 @@ import java.time.LocalDate;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Reproducible experimental fixtures; does not modify database or production code. */
+/** Reproducible experimental fixtures; does not modify database or production code.
+ * Missing inputs and expired batches are checked directly in WeightedScoreCalculatorTest.
+ */
 class WeightedScoreScenarioTest {
     private final WeightedScoreCalculator calculator = new WeightedScoreCalculator();
     private static final LocalDate DAY = LocalDate.of(2026, 11, 24);
@@ -50,18 +52,5 @@ class WeightedScoreScenarioTest {
         assertTrue(fifteen.expiry() > sixty.expiry());
         assertEquals(0.5, sixty.expiry(), 1e-12);
         assertFalse(three.expiryUnknown());
-    }
-
-    @Test void missingClassificationAndExpiryAreExplicitlyNeutral() {
-        var result = score(45, null, null, null, 20);
-        assertEquals(0.5, result.classification(), 1e-12);
-        assertEquals(0.5, result.expiry(), 1e-12);
-        assertTrue(result.classificationMissing());
-        assertTrue(result.expiryUnknown());
-    }
-
-    @Test void expiredBatchIsRejected() {
-        assertThrows(IllegalArgumentException.class,
-                () -> score(45, "A", "X", -1, 20));
     }
 }

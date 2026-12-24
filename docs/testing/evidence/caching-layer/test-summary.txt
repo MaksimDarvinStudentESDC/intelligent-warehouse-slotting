@@ -1,0 +1,13 @@
+Test run finished after 51833 ms
+[        66 containers found      ]
+[         0 containers skipped    ]
+[        66 containers started    ]
+[         0 containers aborted    ]
+[        66 containers successful ]
+[         0 containers failed     ]
+[       403 tests found           ]
+[         0 tests skipped         ]
+[       403 tests started         ]
+[         0 tests aborted         ]
+[       403 tests successful      ]
+[         0 tests failed          ]

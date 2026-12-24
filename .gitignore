@@ -46,3 +46,9 @@ Thumbs.db
 /V3_backup.sql
 /migration-diff.txt
 /database/README.md.txt
+/docker/performance-reports/
+# Local performance testing artifacts
+/docker/performance.zip
+/docker/performance -testing.png
+/performance-after-reboot.zip
+/performance-results-both.zip

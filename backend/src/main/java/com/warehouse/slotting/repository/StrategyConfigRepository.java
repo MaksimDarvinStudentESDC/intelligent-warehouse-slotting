@@ -1,5 +1,6 @@
 package com.warehouse.slotting.repository;
 
+import com.warehouse.slotting.tracing.WarehouseSpan;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -15,12 +16,14 @@ public class StrategyConfigRepository {
         this.jdbc = jdbc;
     }
 
+    @WarehouseSpan("warehouse.db.strategy_top_n")
     public Optional<Integer> findDefaultTopN() {
         return jdbc.query("""
                 SELECT top_n FROM strategy_configs WHERE is_default = TRUE
                 """, (rs, rowNum) -> rs.getInt("top_n")).stream().findFirst();
     }
 
+    @WarehouseSpan("warehouse.db.strategy_config")
     public Optional<StrategyConfigRow> findDefaultWeightedScore() {
         return jdbc.query("""
                 SELECT id,

@@ -226,6 +226,8 @@ Backend verification on 16 December 2026 passed 327 tests without skips and reac
 - [Recommendation engine](docs/architecture/recommendation-engine.md)
 - [E4/E5 requirements traceability](docs/requirements/recommendation-traceability.md)
 - [Backend architecture](docs/architecture/backend-architecture.md)
+- [Backend caching layer](docs/architecture/caching-layer.md)
+- [Distributed tracing](docs/architecture/distributed-tracing.md)
 - [Database](docs/database/database.md)
 - [Performance results and limitations](docs/testing/recommendation-performance.md)
 - [Validation evidence](docs/api/validation-results.md)

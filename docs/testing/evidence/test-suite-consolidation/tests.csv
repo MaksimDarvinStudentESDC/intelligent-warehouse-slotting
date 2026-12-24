@@ -1,0 +1,381 @@
+class,test,seconds,status
+com.warehouse.slotting.config.StrategyCachingConfigTest,clearingCacheAllowsImmediateReload(),0.032,passed
+com.warehouse.slotting.config.StrategyCachingConfigTest,concurrentColdRequestsShareOneDatabaseLoad(),0.011,passed
+com.warehouse.slotting.config.StrategyCachingConfigTest,disabledCacheMakesEveryReadReachTheRepository(),0.008,passed
+com.warehouse.slotting.config.StrategyCachingConfigTest,expirationIsBasedOnWriteAndReloadsEvenAfterARecentHit(),0.012,passed
+com.warehouse.slotting.config.StrategyCachingConfigTest,invalidTtlIsRejectedInsteadOfCreatingUnboundedCache(),0.002,passed
+com.warehouse.slotting.config.StrategyCachingConfigTest,missingOrInvalidConfigurationIsNotCached(),0.008,passed
+com.warehouse.slotting.config.StrategyCachingConfigTest,repeatedRequestsUseOneDatabaseLoadAndRecordStatistics(),0.013,passed
+com.warehouse.slotting.config.StrategyCachingPostgresTest,realDatabaseReadsAreReducedAndPrometheusReportsHitsAndMisses(),0.575,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,directParameterValidationKeeps400(),0.024,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,explicitClientErrorKeepsStatusAndPublicReason(),0.008,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,explicitServerErrorDoesNotExposeInternalReason(),0.008,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,malformedJsonDoesNotExposeParserDetails(),0.011,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,malformedMultipartUploadDoesNotExposeDetails(),0.008,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,"mapsUseCaseErrorToHttpStatus(Kind, int)[1]",0.034,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,"mapsUseCaseErrorToHttpStatus(Kind, int)[2]",0.009,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,"mapsUseCaseErrorToHttpStatus(Kind, int)[3]",0.008,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,missingMultipartPartUsesSharedEnvelope(),0.015,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,missingRequiredParameterIsReported(),0.046,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,mvcAccessDeniedDoesNotExposeInternalReason(),0.009,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,mvcAuthenticationFailurePreservesChallenge(),0.009,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,oversizedMultipartRequestKeeps413(),0.008,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,preservesMethodNotAllowedHeader(),0.014,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,responseMediaTypeMismatchKeeps406(),0.01,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,unexpectedErrorDoesNotExposeExceptionMessage(),0.009,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,unsupportedContentTypeKeepsHttpStatus(),0.008,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,validationReportsFieldsWithoutRejectedValues(),0.022,passed
+com.warehouse.slotting.controller.ApiExceptionHandlerTest,wrongParameterTypeDoesNotEchoValue(),0.009,passed
+com.warehouse.slotting.controller.CatalogInputPostgresTest,productAndBatchWritesRejectInvalidInputsAndPreserveStoredData(),2.251,passed
+com.warehouse.slotting.controller.Nfr3InputBoundaryPostgresTest,accountCreationRejectsInvalidFieldsAndAcceptsExactLengthAndUtf8Limits(),1.161,passed
+com.warehouse.slotting.controller.Nfr3InputBoundaryPostgresTest,archiveRoleChangeAndDeactivationRejectMissingTargetsAndInvalidRole(),0.757,passed
+com.warehouse.slotting.controller.Nfr3InputBoundaryPostgresTest,classificationRejectsInvalidSharesDatesAndHorizonAndAcceptsInclusiveBounds(),0.868,passed
+com.warehouse.slotting.controller.Nfr3InputBoundaryPostgresTest,experimentRejectsInvalidFieldsBeforeCreatingRunsAndAcceptsExactTextLimits(),1.619,passed
+com.warehouse.slotting.controller.Nfr3InputBoundaryPostgresTest,locationCapacityCannotFallBelowOccupancyButExactOccupancyIsAllowed(),0.205,passed
+com.warehouse.slotting.controller.Nfr3InputBoundaryPostgresTest,locationCreateAndUpdateValidatePrecisionDimensionsDistancesAndVersion(),2.477,passed
+com.warehouse.slotting.controller.Nfr3InputBoundaryPostgresTest,loginRejectsBlankOversizeAndOverByteLimitCredentials(),0.331,passed
+com.warehouse.slotting.controller.Nfr3InputBoundaryPostgresTest,placementRejectsInvalidIdsForecastAndOverlongReasonWithoutChangingState(),1.506,passed
+com.warehouse.slotting.controller.Nfr3InputBoundaryPostgresTest,zoneCreateAndUpdateRejectOutOfRangeFieldsAndAcceptExactLimits(),0.494,passed
+com.warehouse.slotting.controller.OpenApiContractTest,allDocumentedErrorsUseTheSharedEnvelope(),0.204,passed
+com.warehouse.slotting.controller.OpenApiContractTest,batchAndMovementSchemasMatchRecordFields(),0.035,passed
+com.warehouse.slotting.controller.OpenApiContractTest,documentedOperationsMatchControllerMappings(),0.444,passed
+com.warehouse.slotting.controller.PlacementControllerWebIntegrationTest,anonymous(),0.012,passed
+com.warehouse.slotting.controller.PlacementControllerWebIntegrationTest,confirms(),0.019,passed
+com.warehouse.slotting.controller.PlacementControllerWebIntegrationTest,rejectsInvalid(),0.076,passed
+com.warehouse.slotting.controller.PlacementControllerWebIntegrationTest,stale(),0.012,passed
+com.warehouse.slotting.controller.RecommendationControllerWebIntegrationTest,conflictingRequestMapsBusinessExceptionTo409(),0.006,passed
+com.warehouse.slotting.controller.RecommendationControllerWebIntegrationTest,defaultStrategyReturnsNearestFeasibleJson(),0.014,passed
+com.warehouse.slotting.controller.RecommendationControllerWebIntegrationTest,invalidStrategyMapsBusinessExceptionTo400(),0.011,passed
+com.warehouse.slotting.controller.RecommendationControllerWebIntegrationTest,missingBatchMapsBusinessExceptionTo404(),0.004,passed
+com.warehouse.slotting.controller.RecommendationControllerWebIntegrationTest,nonNumericTopNReturns400(),0.004,passed
+com.warehouse.slotting.controller.RecommendationControllerWebIntegrationTest,weightedStrategyPassesParametersAndReturnsJson(),0.005,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,adminCanListAccountsAndNonAdminCannotManageThem(),0.01,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[10]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[11]",0.005,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[12]",0.006,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[13]",0.006,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[14]",0.005,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[15]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[16]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[17]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[18]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[19]",0.002,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[1]",0.01,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[20]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[21]",0.004,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[22]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[23]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[24]",0.005,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[25]",0.005,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[26]",0.004,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[27]",0.004,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[28]",0.004,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[29]",0.007,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[2]",0.004,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[30]",0.005,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[31]",0.005,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[32]",0.006,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[33]",0.004,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[34]",0.004,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[35]",0.004,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[36]",0.004,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[37]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[38]",0.006,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[39]",0.004,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[3]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[40]",0.004,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[41]",0.005,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[42]",0.004,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[43]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[44]",0.002,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[45]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[46]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[47]",0.002,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[48]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[49]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[4]",0.004,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[50]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[51]",0.002,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[52]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[53]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[54]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[55]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[56]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[57]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[58]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[59]",0.002,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[5]",0.008,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[60]",0.005,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[61]",0.005,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[62]",0.004,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[63]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[64]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[65]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[66]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[67]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[68]",0.002,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[69]",0.002,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[6]",0.009,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[70]",0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[7]",0.007,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[8]",0.006,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,"checksMatrix(UserRole, String, String, int)[9]",0.009,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,disabledAccount(),0.006,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,forbiddenUsesTheSameEnvelope(),0.011,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,invalidAccountCreationDoesNotExposeSubmittedPassword(),0.018,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,invalidCredentials(),0.006,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,invalidLoginBody(),0.005,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,invalidToken(),0.005,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,missingAccount(),0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,noToken(),0.003,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,plannerCanUpdateAndArchiveProduct(),0.014,passed
+com.warehouse.slotting.controller.SecurityIntegrationTest,publicLogin(),0.014,passed
+com.warehouse.slotting.controller.SqlInjectionPostgresTest,adminAccountFieldsStayLiteralAndAuthenticationUsesExactLogin(),0.452,passed
+com.warehouse.slotting.controller.SqlInjectionPostgresTest,catalogueAndBatchWritesDoNotModifyUnrelatedRows(),0.221,passed
+com.warehouse.slotting.controller.SqlInjectionPostgresTest,experimentNameAndVersionAreStoredLiterally(),0.847,passed
+com.warehouse.slotting.controller.SqlInjectionPostgresTest,explicitPlacementOverrideReasonIsStoredAsData(),0.273,passed
+com.warehouse.slotting.controller.SqlInjectionPostgresTest,loginDoesNotAcceptSqlSyntaxAsAuthenticationBypass(),0.268,passed
+com.warehouse.slotting.controller.SqlInjectionPostgresTest,warehouseStructureWritesPreserveQuotesWithoutChangingOtherRecords(),0.205,passed
+com.warehouse.slotting.controller.StockMovementControllerWebIntegrationTest,history(),0.055,passed
+com.warehouse.slotting.controller.StockMovementControllerWebIntegrationTest,invalidDate(),0.125,passed
+com.warehouse.slotting.dataimport.BatchCsvTest,acceptsOptionalExpiryAndReportsInvalidDatesAndQuantityByLine(),0,passed
+com.warehouse.slotting.dataimport.CompatibilityCsvTest,rejectsSelfConflictsAndBlankEndpoint(),0,passed
+com.warehouse.slotting.dataimport.CompatibilityCsvTest,reportsMissingGroupFieldsByLine(),0,passed
+com.warehouse.slotting.dataimport.CsvImportSecurityPostgresTest,allSevenImportTypesRequireAnAuthenticatedPlanner(),0.385,passed
+com.warehouse.slotting.dataimport.CsvImportSecurityPostgresTest,batchAndHistoryLookupsUseExactSkuAndKeepUnrelatedDataUnchanged(),0.409,passed
+com.warehouse.slotting.dataimport.CsvImportSecurityPostgresTest,compatibilityGroupsAndConflictLookupsDoNotSelectUnrelatedGroups(),0.376,passed
+com.warehouse.slotting.dataimport.CsvImportSecurityPostgresTest,importJobProgressCannotBeReadByAnotherPlannerOrWrongType(),0.232,passed
+com.warehouse.slotting.dataimport.CsvImportSecurityPostgresTest,invalidFileMetadataAndWarehouseParameterDoNotCreateJobs(),0.121,passed
+com.warehouse.slotting.dataimport.CsvImportSecurityPostgresTest,invalidRowsAreIsolatedAndValidRowsStillImport(),0.171,passed
+com.warehouse.slotting.dataimport.CsvImportSecurityPostgresTest,malformedCsvAndInvalidUtf8DoNotCreateJobsOrProducts(),0.18,passed
+com.warehouse.slotting.dataimport.CsvImportSecurityPostgresTest,productAndFilenameMarkersRemainLiteralAndConflictsDoNotOverwrite(),0.198,passed
+com.warehouse.slotting.dataimport.CsvImportSecurityPostgresTest,structureCodesAndReferencesAreLiteral(),0.277,passed
+com.warehouse.slotting.dataimport.CsvImportSecurityPostgresTest,uploadAboveEffectiveMultipartFileLimitIsRejectedBeforeJobCreation(),0.111,passed
+com.warehouse.slotting.dataimport.OutboundHistoryCsvTest,parsesDailyHistoryAndReportsInvalidFieldsByLine(),0.11,passed
+com.warehouse.slotting.dataimport.ProductCsvTest,rejectsWrongHeaderAndMalformedQuotesBeforeImport(),0.001,passed
+com.warehouse.slotting.dataimport.ProductCsvTest,reportsPhysicalLinesAfterMultilineNameAndKeepsValidRows(),0,passed
+com.warehouse.slotting.dataimport.ProductImportPostgresTest,importsBatchesAndOutboundHistoryAndKeepsOriginalDataOnRetry(),0.393,passed
+com.warehouse.slotting.dataimport.ProductImportPostgresTest,importsCompatibilityGroupsAndTreatsReversedConflictPairsAsDuplicates(),0.267,passed
+com.warehouse.slotting.dataimport.ProductImportPostgresTest,importsValidProductsAndReportsConflictingAndInvalidRowsWithoutChangingExistingData(),0.187,passed
+com.warehouse.slotting.dataimport.ProductImportPostgresTest,importsZonesAndLocationsAndReportsMissingStorageZonesAndChangedDuplicates(),0.27,passed
+com.warehouse.slotting.dataimport.ProductImportPostgresTest,rejectsMalformedUploadsBeforeCreatingAJob(),0.053,passed
+com.warehouse.slotting.dataimport.WarehouseStructureCsvTest,acceptsZeroDistanceButRejectsZeroCapacityAndExcessPrecision(),0,passed
+com.warehouse.slotting.dataimport.WarehouseStructureCsvTest,validatesStorageTiersAndRetainsOtherRows(),0,passed
+com.warehouse.slotting.entity.BatchTest,placesBatch(),0,passed
+com.warehouse.slotting.entity.BatchTest,rejectsDuplicate(),0,passed
+com.warehouse.slotting.entity.BatchTest,rejectsNulls(),0,passed
+com.warehouse.slotting.entity.BatchTest,rejectsOtherWarehouse(),0,passed
+com.warehouse.slotting.entity.LocationTest,accumulatesOccupancy(),0,passed
+com.warehouse.slotting.entity.LocationTest,rejectsInactive(),0,passed
+com.warehouse.slotting.entity.LocationTest,rejectsInvalidAmounts(),0,passed
+com.warehouse.slotting.entity.LocationTest,rejectsVolumeOverflow(),0,passed
+com.warehouse.slotting.entity.LocationTest,rejectsWeightOverflow(),0,passed
+com.warehouse.slotting.entity.StockMovementTest,convertsMovementTypes(),0.001,passed
+com.warehouse.slotting.entity.StockMovementTest,createsPutaway(),0,passed
+com.warehouse.slotting.entity.StockMovementTest,rejectsUnplacedBatch(),0,passed
+com.warehouse.slotting.entity.StockMovementTest,rejectsWrongLocation(),0,passed
+com.warehouse.slotting.entity.StockMovementTest,rejectsWrongTimestamp(),0,passed
+com.warehouse.slotting.experiment.generator.SyntheticDataGeneratorTest,allMediumTuningDatasetsCalibrated(),0.29,passed
+com.warehouse.slotting.experiment.generator.SyntheticDataGeneratorTest,allScenariosAndScales(),1.48,passed
+com.warehouse.slotting.experiment.generator.SyntheticDataGeneratorTest,calibratedVolumesAndPhysicalFeasibility(),1.254,passed
+com.warehouse.slotting.experiment.generator.SyntheticDataGeneratorTest,demandContainsMultiplePicks(),0.024,passed
+com.warehouse.slotting.experiment.generator.SyntheticDataGeneratorTest,isolatedState(),0.005,passed
+com.warehouse.slotting.experiment.generator.SyntheticDataGeneratorTest,reproducible(),0.062,passed
+com.warehouse.slotting.experiment.metrics.ComparisonServiceTest,achieved(),0.011,passed
+com.warehouse.slotting.experiment.metrics.ComparisonServiceTest,missingOrDuplicateRunInvalidates(),0.001,passed
+com.warehouse.slotting.experiment.metrics.ComparisonServiceTest,noImprovement(),0.001,passed
+com.warehouse.slotting.experiment.metrics.ComparisonServiceTest,partialWithTradeoff(),0.001,passed
+com.warehouse.slotting.experiment.metrics.ComparisonServiceTest,sampleStatistics(),0,passed
+com.warehouse.slotting.experiment.metrics.ComparisonServiceTest,shortLifeRegressionAgainstEitherBaselinePreventsAchieved(),0.001,passed
+com.warehouse.slotting.experiment.metrics.ComparisonServiceTest,violationInvalidates(),0,passed
+com.warehouse.slotting.experiment.metrics.KpiCalculatorTest,manualDistanceAndRelocationCount(),0.013,passed
+com.warehouse.slotting.experiment.metrics.KpiCalculatorTest,manualUtilizationViolationsAndServiceIndicators(),0.021,passed
+com.warehouse.slotting.experiment.service.ExperimentServiceTest,queuesEveryScenarioAndLocksOnlyValidation(Purpose)[1],0.026,passed
+com.warehouse.slotting.experiment.service.ExperimentServiceTest,queuesEveryScenarioAndLocksOnlyValidation(Purpose)[2],0.021,passed
+com.warehouse.slotting.experiment.service.ExperimentServiceTest,rejectsUnsupportedRequestsBeforeAnyWrites(),0.007,passed
+com.warehouse.slotting.experiment.service.ExperimentServiceTest,returnsExperimentStatusAndResults(),0.001,passed
+com.warehouse.slotting.experiment.simulation.RelocationPolicyTest,actualRelocationConservesVolumeAndWeight(),0,passed
+com.warehouse.slotting.experiment.simulation.RelocationPolicyTest,finalCheckpointAndCap(),0.002,passed
+com.warehouse.slotting.experiment.simulation.SimulationEngineTest,allStrategiesAreDeterministicAndProcessEveryArrival(),0.191,passed
+com.warehouse.slotting.experiment.simulation.SimulationEngineTest,unknownStrategyRejected(),0.001,passed
+com.warehouse.slotting.experiment.simulation.SimulationInvariantValidatorTest,detectsMissingArrivalAccounting(),0.005,passed
+com.warehouse.slotting.experiment.simulation.SimulationStateTest,independentStatesAndCapacity(),0.031,passed
+com.warehouse.slotting.security.CustomUserDetailsServiceTest,disabledAccount(),0.004,passed
+com.warehouse.slotting.security.CustomUserDetailsServiceTest,mapsRole(UserRole)[1],0.001,passed
+com.warehouse.slotting.security.CustomUserDetailsServiceTest,mapsRole(UserRole)[2],0,passed
+com.warehouse.slotting.security.CustomUserDetailsServiceTest,mapsRole(UserRole)[3],0,passed
+com.warehouse.slotting.security.CustomUserDetailsServiceTest,mapsRole(UserRole)[4],0,passed
+com.warehouse.slotting.security.CustomUserDetailsServiceTest,mapsRole(UserRole)[5],0,passed
+com.warehouse.slotting.security.CustomUserDetailsServiceTest,missingAccount(),0,passed
+com.warehouse.slotting.security.JwtServiceTest,expiredTokenRejected(),0,passed
+com.warehouse.slotting.security.JwtServiceTest,invalidLifetimeRejected(),0,passed
+com.warehouse.slotting.security.JwtServiceTest,malformedRejected(),0,passed
+com.warehouse.slotting.security.JwtServiceTest,roundTrip(),0,passed
+com.warehouse.slotting.security.JwtServiceTest,shortKeyRejected(),0,passed
+com.warehouse.slotting.security.JwtServiceTest,wrongIssuerRejected(),0.002,passed
+com.warehouse.slotting.security.JwtServiceTest,wrongSignatureRejected(),0,passed
+com.warehouse.slotting.service.AuthServiceTest,currentUser(),0.004,passed
+com.warehouse.slotting.service.AuthServiceTest,disabledAccount(),0.005,passed
+com.warehouse.slotting.service.AuthServiceTest,missingCurrentUser(),0.001,passed
+com.warehouse.slotting.service.AuthServiceTest,oversizedUtf8Password(),0.001,passed
+com.warehouse.slotting.service.AuthServiceTest,successfulLogin(),0.006,passed
+com.warehouse.slotting.service.AuthServiceTest,wrongCredentials(),0.015,passed
+com.warehouse.slotting.service.BatchCodeConcurrencyPostgresTest,duplicateCommittedAfterPrecheckReturnsConflict(),1.5,passed
+com.warehouse.slotting.service.CatalogServiceTest,archiveIsIdempotentAndBlocksUpdatesAndNewBatches(),0.002,passed
+com.warehouse.slotting.service.CatalogServiceTest,archiveReturnsNotFoundForUnknownProduct(),0.001,passed
+com.warehouse.slotting.service.CatalogServiceTest,createBatch_doesNotMisreportOtherUniqueViolations(),0.002,passed
+com.warehouse.slotting.service.CatalogServiceTest,createBatch_mapsConcurrentCodeCollisionToConflict(),0.003,passed
+com.warehouse.slotting.service.CatalogServiceTest,createBatch_rejectsDuplicateBatchCode(),0.002,passed
+com.warehouse.slotting.service.CatalogServiceTest,createBatch_rejectsExpiryDateOnReceivingDate(),0.002,passed
+com.warehouse.slotting.service.CatalogServiceTest,"createBatch_rejectsUnrepresentableTotalsBeforeSaving(int, int, int, BigDecimal, int, String)[1]",0.017,passed
+com.warehouse.slotting.service.CatalogServiceTest,"createBatch_rejectsUnrepresentableTotalsBeforeSaving(int, int, int, BigDecimal, int, String)[2]",0.002,passed
+com.warehouse.slotting.service.CatalogServiceTest,"createBatch_rejectsUnrepresentableTotalsBeforeSaving(int, int, int, BigDecimal, int, String)[3]",0.002,passed
+com.warehouse.slotting.service.CatalogServiceTest,createBatch_savesBatchAndCalculatesTotals(),0.003,passed
+com.warehouse.slotting.service.CatalogServiceTest,createProduct_rejectsDuplicateSku(),0.004,passed
+com.warehouse.slotting.service.CatalogServiceTest,createProduct_rejectsUnknownCompatibilityGroup(),0.002,passed
+com.warehouse.slotting.service.CatalogServiceTest,createProduct_rejectsVolumeAtDatabaseLimitBeforeSaving(),0.002,passed
+com.warehouse.slotting.service.CatalogServiceTest,createProduct_savesProductAndCalculatesUnitVolume(),0.261,passed
+com.warehouse.slotting.service.CatalogServiceTest,updateBatchKeepsIdentityAndRecalculatesTotals(),0.002,passed
+com.warehouse.slotting.service.CatalogServiceTest,updateBatchRejectsExpiredOnReceivingDateAndDuplicateCode(),0.004,passed
+com.warehouse.slotting.service.CatalogServiceTest,updateBatchRejectsSimulationWarehouse(),0.002,passed
+com.warehouse.slotting.service.CatalogServiceTest,updateBatchReportsMissingBatch(),0.001,passed
+com.warehouse.slotting.service.CatalogServiceTest,updateMapsDuplicateSkuToConflict(),0.002,passed
+com.warehouse.slotting.service.CatalogServiceTest,updateRecalculatesProductVolumeAndPreservesExistingBatchTotals(),0.002,passed
+com.warehouse.slotting.service.CatalogServiceTest,updateRejectsGroupOutsideWarehouse(),0.003,passed
+com.warehouse.slotting.service.ClassificationCalculatorTest,abcUsesShareBeforeCurrentProductAndHandlesZeroDemand(),0,passed
+com.warehouse.slotting.service.ClassificationCalculatorTest,intermittentDemandIncludingZeroDaysIsZ(),0,passed
+com.warehouse.slotting.service.ClassificationCalculatorTest,invalidInputsAreRejected(),0.001,passed
+com.warehouse.slotting.service.ClassificationCalculatorTest,moderatelyVariableDemandIsY(),0,passed
+com.warehouse.slotting.service.ClassificationCalculatorTest,noDemandHasUndefinedXyz(),0,passed
+com.warehouse.slotting.service.ClassificationCalculatorTest,stableDemandIsX(),0,passed
+com.warehouse.slotting.service.ClassificationServiceTest,appliesAndPersistsCustomThresholdsAndMarksOneDayInsufficient(),0.013,passed
+com.warehouse.slotting.service.ClassificationServiceTest,missingHistoryProducesClassCAndNullXyz(),0.005,passed
+com.warehouse.slotting.service.ClassificationServiceTest,persistsRunWithNoProducts(),0.009,passed
+com.warehouse.slotting.service.ClassificationServiceTest,rejectsExcessivelyLongWindow(),0.142,passed
+com.warehouse.slotting.service.ClassificationServiceTest,rejectsInvalidDatesBeforeDatabaseAccess(),0.002,passed
+com.warehouse.slotting.service.ClassificationServiceTest,rejectsMissingOrInvalidSharesBeforeAccessingDatabase(),0.003,passed
+com.warehouse.slotting.service.ClassificationServiceTest,rejectsPersistedRunForSimulationWarehouse(),0.005,passed
+com.warehouse.slotting.service.ClassificationServiceTest,returnsNotFoundForUnknownWarehouse(),0.005,passed
+com.warehouse.slotting.service.ClassificationServiceTest,usesMissingCalendarDaysAsZeroAndPersistsCalculatedClasses(),0.013,passed
+com.warehouse.slotting.service.ConstraintViolationServiceTest,appliesFiltersMapsRowsAndPaginatesWithLookahead(),0.182,passed
+com.warehouse.slotting.service.ConstraintViolationServiceTest,recordsDistinctViolationsWithTheirCategoriesAndHistoricalCodes(),0.218,passed
+com.warehouse.slotting.service.ConstraintViolationServiceTest,rejectsInvalidFiltersWithoutQueryingDatabase(),0.001,passed
+com.warehouse.slotting.service.DemandForecastTest,expiresForecastAtEndOfHorizon(),0,passed
+com.warehouse.slotting.service.DemandForecastTest,includesZeroDaysAndCapsUplift(),0.001,passed
+com.warehouse.slotting.service.DemandForecastTest,sparseHistoryFallsBackAndStableDemandHasNoUplift(),0.003,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,acceptsCompatibleProducts(),0.002,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,acceptsFeasibleLocation(),0.003,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,acceptsHorizontalRotation(),0.005,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,bulkCompatibleLocationIsAccepted(),0.003,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,bulkRejectsConflictingLocationWithOneQuery(),0.004,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,bulkWithoutGroupSkipsSqlAndChecksCapacity(),0.001,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,rejectsBatchNotAwaitingPutaway(),0.005,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,rejectsInactiveLocation(),0.002,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,rejectsIncompatibleProducts(),0.006,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,rejectsInsufficientVolume(),0.002,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,rejectsInsufficientWeightCapacity(),0.014,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,rejectsNonStorageLocation(),0.003,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,rejectsOversizedProduct(),0.002,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,rejectsUnknownBatchWith404(),0.117,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,rejectsUnknownLocationWith404(),0.001,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,rejectsWarehouseMismatch(),0.002,passed
+com.warehouse.slotting.service.HardConstraintsServiceTest,reportsMultipleReasonsTogether(),0.003,passed
+com.warehouse.slotting.service.NearestFeasibleStrategyTest,emptyCandidatesReturnEmptyRecommendations(),0,passed
+com.warehouse.slotting.service.NearestFeasibleStrategyTest,equalDistanceUsesIdNotCodeOrInputOrder(),0,passed
+com.warehouse.slotting.service.NearestFeasibleStrategyTest,ranksByReceivingDistanceAndPreservesResponseContract(),0.002,passed
+com.warehouse.slotting.service.PickFrequencyStrategyTest,shouldFallbackWhenTargetTierIsUnavailable(),0.001,passed
+com.warehouse.slotting.service.PickFrequencyStrategyTest,shouldPreservePickFrequencyResponseContract(),0.002,passed
+com.warehouse.slotting.service.PickFrequencyStrategyTest,shouldRespectTopNLimitAndLoadClassificationOnce(),0.001,passed
+com.warehouse.slotting.service.PickFrequencyStrategyTest,shouldReturnEmptyWithoutClassificationLookupWhenRankingIsUnnecessary(),0.005,passed
+com.warehouse.slotting.service.PickFrequencyStrategyTest,shouldUseNeutralRankingWhenClassificationIsMissing(),0.001,passed
+com.warehouse.slotting.service.PickFrequencyStrategyTest,shouldUseShippingDistanceAndShippingTier(),0.002,passed
+com.warehouse.slotting.service.PickFrequencyZoneResolverTest,shouldDistinguishMatchingAndNonMatchingTargetTiers(),0,passed
+com.warehouse.slotting.service.PickFrequencyZoneResolverTest,shouldRejectInvalidAbcClassification(),0,passed
+com.warehouse.slotting.service.PickFrequencyZoneResolverTest,shouldRejectMissingLocationTier(),0,passed
+com.warehouse.slotting.service.PickFrequencyZoneResolverTest,shouldResolveAccessTierForBothOutboundFlows(),0,passed
+com.warehouse.slotting.service.PickFrequencyZoneResolverTest,shouldResolveEveryAbcTargetAndNormalizeInput(),0,passed
+com.warehouse.slotting.service.PickFrequencyZoneResolverTest,shouldReturnEmptyWhenClassificationIsMissing(),0,passed
+com.warehouse.slotting.service.PlacementConcurrencyPostgresTest,concurrentConfirmationsCannotOverfillTheSameLocation(),9.788,passed
+com.warehouse.slotting.service.PlacementServiceTest,alreadyPlaced(),0,passed
+com.warehouse.slotting.service.PlacementServiceTest,alternativeRecordsTrimmedReasonInMovementAndHistoryDto(),0.001,passed
+com.warehouse.slotting.service.PlacementServiceTest,alternativeRequiresNonBlankReason(),0,passed
+com.warehouse.slotting.service.PlacementServiceTest,changedFirstRankRequiresRefresh(),0,passed
+com.warehouse.slotting.service.PlacementServiceTest,confirmsPlacement(),0.003,passed
+com.warehouse.slotting.service.PlacementServiceTest,differentWarehouse(),0.001,passed
+com.warehouse.slotting.service.PlacementServiceTest,expiredBatchCannotBePlaced(),0.002,passed
+com.warehouse.slotting.service.PlacementServiceTest,infeasible(),0,passed
+com.warehouse.slotting.service.PlacementServiceTest,invalidInput(),0,passed
+com.warehouse.slotting.service.PlacementServiceTest,missingBatch(),0,passed
+com.warehouse.slotting.service.PlacementServiceTest,missingLocation(),0,passed
+com.warehouse.slotting.service.PlacementServiceTest,staleVersion(),0,passed
+com.warehouse.slotting.service.RecommendationCandidatePostgresTest,allStrategiesReturnIdenticalRankingsScoresCountsAndCapacityDetails(),0.807,passed
+com.warehouse.slotting.service.RecommendationCandidatePostgresTest,emptyPhysicalSetAndAlreadyPlacedBatchDoNotProduceRecommendations(),0.135,passed
+com.warehouse.slotting.service.RecommendationCandidatePostgresTest,javaCompatibilityAndFeasibilityMatchTheUnfilteredReferenceForAllGroups(),0.052,passed
+com.warehouse.slotting.service.RecommendationCandidatePostgresTest,postgresPrefilterRespectsExactCapacityRotationActivityAndWarehouse(),0.026,passed
+com.warehouse.slotting.service.RecommendationServiceTest,capacityIsIncludedForAllStrategies(),0.003,passed
+com.warehouse.slotting.service.RecommendationServiceTest,defaultStrategyRemainsNearestFeasible(),0.003,passed
+com.warehouse.slotting.service.RecommendationServiceTest,expiredBatchIsRejectedForAllStrategies(),0.001,passed
+com.warehouse.slotting.service.RecommendationServiceTest,explicitTopNBypassesConfiguration(),0.002,passed
+com.warehouse.slotting.service.RecommendationServiceTest,explicitUpperBoundIsValidated(),0.001,passed
+com.warehouse.slotting.service.RecommendationServiceTest,fetchesPrefilteredCandidatesAndStillAppliesSharedHardConstraints(),0.004,passed
+com.warehouse.slotting.service.RecommendationServiceTest,invalidConfiguredLimitFailsClearly(),0.002,passed
+com.warehouse.slotting.service.RecommendationServiceTest,invalidStrategyReturnsBadRequest(),0.001,passed
+com.warehouse.slotting.service.RecommendationServiceTest,missingBatchReturnsNotFound(),0.001,passed
+com.warehouse.slotting.service.RecommendationServiceTest,missingDefaultConfigurationFailsClearly(),0.002,passed
+com.warehouse.slotting.service.RecommendationServiceTest,noPhysicalCandidatesReturnsEmptyRecommendationsForAllStrategies(),0.005,passed
+com.warehouse.slotting.service.RecommendationServiceTest,omittedTopNUsesConfiguredLimitForAllStrategies(),0.285,passed
+com.warehouse.slotting.service.RecommendationServiceTest,rejectedLocationNeverAppears(),0.004,passed
+com.warehouse.slotting.service.RecommendationServiceTest,topNOutsideRangeReturnsBadRequest(),0.001,passed
+com.warehouse.slotting.service.RecommendationServiceTest,weightedCanChooseDifferentLocationThanNearest(),0.006,passed
+com.warehouse.slotting.service.RecommendationServiceTest,weightedUsesNeutralClassificationWhenMissing(),0.003,passed
+com.warehouse.slotting.service.SimulatorRankingParityTest,"liveRankersMatchSimulatorOverTheSameFeasibleLocations(OutboundFlow, boolean)[1]",0.205,passed
+com.warehouse.slotting.service.SimulatorRankingParityTest,"liveRankersMatchSimulatorOverTheSameFeasibleLocations(OutboundFlow, boolean)[2]",0.118,passed
+com.warehouse.slotting.service.SimulatorRankingParityTest,"liveRankersMatchSimulatorOverTheSameFeasibleLocations(OutboundFlow, boolean)[3]",0.11,passed
+com.warehouse.slotting.service.SimulatorRankingParityTest,"liveRankersMatchSimulatorOverTheSameFeasibleLocations(OutboundFlow, boolean)[4]",0.137,passed
+com.warehouse.slotting.service.SimulatorRankingParityTest,migratedDefaultProfileMatchesFrozenSimulatorRanking(),1.157,passed
+com.warehouse.slotting.service.StockMovementServiceTest,invalidFilters(),0.009,passed
+com.warehouse.slotting.service.StockMovementServiceTest,mapsHistoryAndPreservesFilters(),0.074,passed
+com.warehouse.slotting.service.StockMovementServiceTest,missingWarehouse(),0.018,passed
+com.warehouse.slotting.service.StrategyComparisonTest,onlyWeightedStrategySwitchesToShippingDistance(),0.001,passed
+com.warehouse.slotting.service.StrategyComparisonTest,sameFeasibleLocationsCanProduceDifferentFirstRecommendations(),0.002,passed
+com.warehouse.slotting.service.TopNSelectorTest,descendingInputAlsoHasLinearComparisonBoundForFixedLimit(),0.008,passed
+com.warehouse.slotting.service.TopNSelectorTest,doesNotMutateInputOrExposeMutableResult(),0,passed
+com.warehouse.slotting.service.TopNSelectorTest,equalPriorityAtCutoffKeepsEarlierCandidate(),0,passed
+com.warehouse.slotting.service.TopNSelectorTest,fixedTopFiveHasLinearComparisonBoundOnShuffledInputs(),0.009,passed
+com.warehouse.slotting.service.TopNSelectorTest,mapsEveryCandidateOnceIncludingNonWinners(),0.001,passed
+com.warehouse.slotting.service.TopNSelectorTest,matchesStableFullSortForSeededDataAndDifferentLimits(),0.06,passed
+com.warehouse.slotting.service.TopNSelectorTest,nonPositiveLimitsReturnEmptyWithoutMapping(),0,passed
+com.warehouse.slotting.service.TopNSelectorTest,supportsEmptySingletonAndLimitGreaterThanInput(),0,passed
+com.warehouse.slotting.service.TopNStrategyParityTest,nearestFeasibleMatchesIndependentFullSortIncludingTiesAndVersions(),0.131,passed
+com.warehouse.slotting.service.TopNStrategyParityTest,pickFrequencyMatchesIndependentFullSortForAllAbcClassesAndFlows(),1.007,passed
+com.warehouse.slotting.service.TopNStrategyParityTest,weightedScoreMatchesIndependentFullSortAndAllFactorValues(),0.969,passed
+com.warehouse.slotting.service.UserAdministrationServiceTest,allowsAdminToChangeRoleAndDeactivateAnotherAccount(),0,passed
+com.warehouse.slotting.service.UserAdministrationServiceTest,createsAccountWithTrimmedNamesAndEncodedPassword(),0,passed
+com.warehouse.slotting.service.UserAdministrationServiceTest,listsAccountsWithoutPasswordHashes(),0,passed
+com.warehouse.slotting.service.UserAdministrationServiceTest,preventsAdminFromRemovingOwnAccess(),0,passed
+com.warehouse.slotting.service.UserAdministrationServiceTest,rejectsPasswordBeyondBcryptByteLimit(),0,passed
+com.warehouse.slotting.service.UserAdministrationServiceTest,rejectsWritesWhenActorIsNoLongerAnActiveAdmin(),0.001,passed
+com.warehouse.slotting.service.UserAdministrationServiceTest,reportsDuplicateLogin(),0,passed
+com.warehouse.slotting.service.UserAdministrationServiceTest,reportsMissingTargetAccount(),0,passed
+com.warehouse.slotting.service.WeightedScoreCalculatorTest,boundsUseAllCandidateDistances(),0,passed
+com.warehouse.slotting.service.WeightedScoreCalculatorTest,classificationAffinityUsesAbcAndXyz(),0.002,passed
+com.warehouse.slotting.service.WeightedScoreCalculatorTest,distanceNormalization(),0,passed
+com.warehouse.slotting.service.WeightedScoreCalculatorTest,equalDistancesScoreOne(),0,passed
+com.warehouse.slotting.service.WeightedScoreCalculatorTest,expiryUrgencyUsesFixedDateAndHorizon(),0,passed
+com.warehouse.slotting.service.WeightedScoreCalculatorTest,invalidInputsAreRejected(),0.001,passed
+com.warehouse.slotting.service.WeightedScoreCalculatorTest,missingClassificationAndExpiryAreNeutral(),0,passed
+com.warehouse.slotting.service.WeightedScoreCalculatorTest,volumeAndWeightedContributions(),0,passed
+com.warehouse.slotting.service.WeightedScoreScenarioTest,axPrefersNearOverFarWithEqualCapacity(),0,passed
+com.warehouse.slotting.service.WeightedScoreScenarioTest,byHasHighestClassificationAffinityNearItsTarget(),0,passed
+com.warehouse.slotting.service.WeightedScoreScenarioTest,cxCanFavorFurtherLocationWhenVolumeFitIsBetter(),0,passed
+com.warehouse.slotting.service.WeightedScoreScenarioTest,expiryUrgencyAtThreeFifteenAndSixtyDays(),0,passed
+com.warehouse.slotting.service.WeightedScoreStrategyTest,equalScoresUseDistanceThenIdForStableOrdering(),0.004,passed
+com.warehouse.slotting.service.WeightedScoreStrategyTest,explicitEvaluationDateControlsExpiryScoreAndRejection(),0.004,passed
+com.warehouse.slotting.service.WeightedScoreStrategyTest,missingClassificationAndExpiryAreReportedAsNeutral(),0.001,passed
+com.warehouse.slotting.service.WeightedScoreStrategyTest,pickingDistanceIsUsedInsteadOfShippingDistance(),0.002,passed
+com.warehouse.slotting.service.WeightedScoreStrategyTest,ranksCandidatesAndLimitsTopN(),0.001,passed
+com.warehouse.slotting.service.WeightedScoreStrategyTest,rejectsInvalidCandidateDataInsteadOfSilentlyFiltering(),0.002,passed
+com.warehouse.slotting.service.WeightedScoreStrategyTest,returnsEmptyWhenNoFeasibleLocations(),0,passed
+com.warehouse.slotting.warehouse.WarehouseStructurePostgresTest,createsAndUpdatesStorageZonesAndListsOnlyThoseForTheRequestedWarehouse(),0.163,passed
+com.warehouse.slotting.warehouse.WarehouseStructurePostgresTest,preservesLocationOnInvalidEditsAndUpdatesItsVersionAndActiveState(),0.419,passed
+com.warehouse.slotting.warehouse.ZoneInputPostgresTest,zoneApiKeepsLiteralNamesAndRejectsOversizeInput(),1.295,passed

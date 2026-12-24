@@ -1,5 +1,6 @@
 package com.warehouse.slotting.service;
 
+import com.warehouse.slotting.tracing.WarehouseSpan;
 import com.warehouse.slotting.dto.PlacementRequest;
 import com.warehouse.slotting.dto.PlacementResponse;
 import com.warehouse.slotting.entity.BatchStatus;
@@ -39,6 +40,7 @@ public class PlacementService {
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
+    @WarehouseSpan("warehouse.placement.confirm")
     @Transactional(noRollbackFor = RecordedConstraintViolation.class)
     public PlacementResponse confirm(PlacementRequest request, Long operatorId) {
         if (request == null || request.batchId() == null || request.batchId() <= 0

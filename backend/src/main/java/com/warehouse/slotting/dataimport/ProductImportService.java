@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.warehouse.slotting.exception.UseCaseException;
+import com.warehouse.slotting.tracing.WarehouseTracing;
 import jakarta.annotation.PreDestroy;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -19,6 +20,7 @@ import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -28,6 +30,7 @@ public class ProductImportService {
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final TransactionTemplate transaction;
+    private final WarehouseTracing tracing;
     private final ThreadPoolExecutor executor = new ThreadPoolExecutor(
             1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(8));
 
@@ -53,9 +56,16 @@ public class ProductImportService {
     private record RowResult(String counter, RowError error) {}
 
     public ProductImportService(JdbcTemplate db, ObjectMapper json, TransactionTemplate transaction) {
+        this(db, json, transaction, WarehouseTracing.disabled());
+    }
+
+    @Autowired
+    public ProductImportService(JdbcTemplate db, ObjectMapper json, TransactionTemplate transaction,
+                                WarehouseTracing tracing) {
         this.db = db;
         this.json = json;
         this.transaction = transaction;
+        this.tracing = tracing;
     }
 
     @PreDestroy
@@ -103,8 +113,9 @@ public class ProductImportService {
                 values (?, cast(? as import_entity), ?, ?, ?) returning id
                 """, Long.class, warehouse, type.name(), fileName, rows.size(), user));
         try {
-            executor.execute(() -> run(id, type, warehouse, user, rows));
+            executor.execute(tracing.background("warehouse.import.process", () -> run(id, type, warehouse, user, rows)));
         } catch (RejectedExecutionException ex) {
+            tracing.markFailure(ex);
             LOG.atWarn().addKeyValue("event", "csv_import.job")
                     .addKeyValue("outcome", "rejected")
                     .addKeyValue("job_id", id)
@@ -169,6 +180,7 @@ public class ProductImportService {
             }
             finish(id, "completed", null);
         } catch (RuntimeException ex) {
+            tracing.markFailure(ex);
             LOG.atError().addKeyValue("event", "csv_import.job")
                     .addKeyValue("outcome", "failed")
                     .addKeyValue("job_id", id)

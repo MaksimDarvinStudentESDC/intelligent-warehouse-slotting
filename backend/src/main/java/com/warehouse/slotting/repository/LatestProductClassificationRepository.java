@@ -1,5 +1,6 @@
 package com.warehouse.slotting.repository;
 
+import com.warehouse.slotting.tracing.WarehouseSpan;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -15,6 +16,7 @@ public class LatestProductClassificationRepository {
         this.jdbc = jdbc;
     }
 
+    @WarehouseSpan("warehouse.db.classification")
     public Optional<ProductClasses> findLatest(Long warehouseId, Long productId) {
         return jdbc.query("""
                 SELECT pc.abc_class::text, pc.xyz_class::text,
@@ -29,6 +31,7 @@ public class LatestProductClassificationRepository {
                 warehouseId, productId).stream().findFirst();
     }
 
+    @WarehouseSpan("warehouse.db.demand_history")
     public List<Integer> dailyQuantities(Long productId, LocalDate start, LocalDate end) {
         return jdbc.query("""
                 SELECT COALESCE(h.quantity, 0)

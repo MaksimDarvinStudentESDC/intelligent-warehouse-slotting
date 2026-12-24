@@ -1,6 +1,8 @@
 package com.warehouse.slotting.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.warehouse.slotting.repository.UserRepository;
+import com.warehouse.slotting.security.ApiSecurityErrorWriter;
 
 import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
@@ -89,9 +91,11 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             Converter<Jwt, AbstractAuthenticationToken>
-                    jwtAuthenticationConverter
+                    jwtAuthenticationConverter,
+            ObjectMapper objectMapper
     ) throws Exception {
 
+        var errors = new ApiSecurityErrorWriter(objectMapper);
         return http
 
                 .csrf(csrf -> csrf.disable())
@@ -202,7 +206,13 @@ public class SecurityConfig {
                         .anyRequest().denyAll()
                 )
 
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(errors::unauthorized)
+                        .accessDeniedHandler(errors::forbidden))
+
                 .oauth2ResourceServer(oauth2 -> oauth2
+                        .authenticationEntryPoint(errors::unauthorized)
+                        .accessDeniedHandler(errors::forbidden)
                         .jwt(jwt -> jwt
                                 .jwtAuthenticationConverter(
                                         jwtAuthenticationConverter

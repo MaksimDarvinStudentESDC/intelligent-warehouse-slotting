@@ -1,0 +1,4 @@
+code,zone_code,volume_capacity_dm3,max_weight_kg,max_length_mm,max_width_mm,max_height_mm,distance_to_receiving_m,distance_to_picking_m,distance_to_shipping_m
+IMP-A01,IMP-ST,120,75,650,450,500,18,23,26
+IMP-A02,IMP-ST,180,100,800,550,550,20,25,24
+IMP-A03,IMP-ST,240,130,900,650,600,22,27,22

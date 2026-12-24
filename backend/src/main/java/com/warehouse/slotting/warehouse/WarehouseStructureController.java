@@ -6,8 +6,6 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.MethodArgumentNotValidException;
-import java.util.Map;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -39,15 +37,6 @@ public class WarehouseStructureController {
                                BigDecimal distanceToReceivingM, BigDecimal distanceToPickingM,
                                BigDecimal distanceToShippingM, boolean active) {}
     public record Structure(List<ZoneView> zones, List<LocationView> locations) {}
-
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public Map<String, String> invalidInput(MethodArgumentNotValidException ex) {
-        String message = ex.getBindingResult().getFieldErrors().stream()
-                .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                .distinct().sorted().collect(java.util.stream.Collectors.joining("; "));
-        return Map.of("message", message);
-    }
 
     @GetMapping
     public Structure list(@PathVariable long warehouseId) {

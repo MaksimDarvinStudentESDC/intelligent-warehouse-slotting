@@ -1,5 +1,6 @@
 package com.warehouse.slotting.service;
 
+import com.warehouse.slotting.tracing.WarehouseSpan;
 import com.warehouse.slotting.dto.RecommendationItemResponse;
 import com.warehouse.slotting.entity.AccessTier;
 import com.warehouse.slotting.entity.Batch;
@@ -36,6 +37,7 @@ public class PickFrequencyStrategy implements RankingStrategy {
     }
 
     @Override
+    @WarehouseSpan("warehouse.rank.pick_frequency")
     public List<RecommendationItemResponse> rank(
             Batch batch,
             List<Location> feasible,
@@ -58,18 +60,16 @@ public class PickFrequencyStrategy implements RankingStrategy {
         Optional<AccessTier> targetTier =
                 PickFrequencyZoneResolver.resolveTargetTier(abc);
 
-        List<Location> sorted = feasible.stream()
-                .sorted(
-                        order(location -> priority(location, flow, targetTier), location -> distance(location, flow), Location::getId)
-                )
-                .toList();
+        List<Location> selected = TopNSelector.select(feasible, topN,
+                order(location -> priority(location, flow, targetTier),
+                        location -> distance(location, flow), Location::getId));
 
         return IntStream.range(
                         0,
-                        Math.min(topN, sorted.size())
+                        selected.size()
                 )
                 .mapToObj(index -> {
-                    Location location = sorted.get(index);
+                    Location location = selected.get(index);
 
                     return new RecommendationItemResponse(
                             index + 1,

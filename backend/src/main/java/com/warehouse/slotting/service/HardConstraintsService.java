@@ -1,5 +1,6 @@
 package com.warehouse.slotting.service;
 
+import com.warehouse.slotting.tracing.WarehouseSpan;
 import com.warehouse.slotting.exception.UseCaseException;
 import com.warehouse.slotting.dto.ConstraintCheckResponse;
 import com.warehouse.slotting.entity.*;
@@ -27,6 +28,7 @@ public class HardConstraintsService {
         this.compatibility = compatibility;
     }
 
+    @WarehouseSpan("warehouse.constraints.check")
     @Transactional(readOnly = true)
     public ConstraintCheckResponse check(Long batchId, Long locationId) {
         Batch batch = batches.findById(batchId)
@@ -39,6 +41,7 @@ public class HardConstraintsService {
         });
     }
 
+    @WarehouseSpan("warehouse.constraints.filter")
     @Transactional(readOnly = true)
     public List<Location> filterFeasible(Batch batch, List<Location> candidates) {
         if (candidates.isEmpty()) return List.of();

@@ -86,13 +86,18 @@ class RecommendationServiceTest {
         when(product.getWarehouse()).thenReturn(warehouse);
         lenient().when(product.getOutboundFlow()).thenReturn(OutboundFlow.PICKING);
         lenient().when(product.getId()).thenReturn(1L);
+        when(product.getLengthMm()).thenReturn(300);
+        when(product.getWidthMm()).thenReturn(200);
+        when(product.getHeightMm()).thenReturn(100);
         Batch batch = mock(Batch.class);
         when(batch.getProduct()).thenReturn(product);
         lenient().when(batch.getExpiryDate()).thenReturn(expiry);
         lenient().when(batch.getVolumeDm3()).thenReturn(BigDecimal.TEN);
         lenient().when(batch.getWeightKg()).thenReturn(BigDecimal.valueOf(5));
         when(batches.findById(1L)).thenReturn(Optional.of(batch));
-        when(locations.findByWarehouseIdAndIsActiveTrue(1L)).thenReturn(List.of(candidateLocations));
+        when(locations.findPhysicallyFeasibleCandidates(
+                1L, BigDecimal.TEN, BigDecimal.valueOf(5), 300, 200, 100))
+                .thenReturn(List.of(candidateLocations));
         lenient().when(constraints.filterFeasible(eq(batch), anyList()))
                 .thenAnswer(inv -> inv.getArgument(1));
     }
@@ -199,6 +204,38 @@ class RecommendationServiceTest {
         var result = service.recommend(1L, 5, "weighted_score");
         assertEquals(1, result.feasibleCount());
         assertEquals(2L, result.recommendations().getFirst().locationId());
+    }
+
+    @Test
+    void fetchesPrefilteredCandidatesAndStillAppliesSharedHardConstraints() {
+        Location physicallyFeasible = location(1, 10, 20);
+        Location incompatible = location(2, 20, 20);
+        setupBatch(null, physicallyFeasible, incompatible);
+        when(constraints.filterFeasible(any(Batch.class), eq(List.of(physicallyFeasible, incompatible))))
+                .thenReturn(List.of(physicallyFeasible));
+
+        var response = service.recommend(1L, 5, "nearest_feasible");
+
+        assertEquals(1, response.feasibleCount());
+        assertEquals(List.of(1L), response.recommendations().stream().map(r -> r.locationId()).toList());
+        verify(locations).findPhysicallyFeasibleCandidates(
+                1L, BigDecimal.TEN, BigDecimal.valueOf(5), 300, 200, 100);
+        verify(locations, never()).findByWarehouseIdAndIsActiveTrue(anyLong());
+        verify(constraints).filterFeasible(any(Batch.class), eq(List.of(physicallyFeasible, incompatible)));
+    }
+
+    @Test
+    void noPhysicalCandidatesReturnsEmptyRecommendationsForAllStrategies() {
+        setupBatch(null);
+        for (String strategy : List.of("nearest_feasible", "pick_frequency", "weighted_score")) {
+            var response = service.recommend(1L, 5, strategy);
+            assertEquals(0, response.feasibleCount());
+            assertTrue(response.recommendations().isEmpty());
+        }
+        verify(locations, times(3)).findPhysicallyFeasibleCandidates(
+                1L, BigDecimal.TEN, BigDecimal.valueOf(5), 300, 200, 100);
+        verify(locations, never()).findByWarehouseIdAndIsActiveTrue(anyLong());
+        verifyNoInteractions(jdbc);
     }
 
     @Test

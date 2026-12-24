@@ -1,0 +1,32 @@
+[
+  {
+    "event": "recommendation.calculation",
+    "outcome": "succeeded",
+    "traceId": "d47d92350193420dafe9ca2e5bfa6650",
+    "spanId": "eec31baee7f51a3d"
+  },
+  {
+    "event": "recommendation.calculation",
+    "outcome": "succeeded",
+    "traceId": "d76cae72a4c94a32b42669d0b47795e7",
+    "spanId": "79bad2b490867888"
+  },
+  {
+    "event": "recommendation.calculation",
+    "outcome": "rejected",
+    "traceId": "bbdc9380df9043db916c055cd4904f41",
+    "spanId": "4a5d4a6ec8a0a94b"
+  },
+  {
+    "event": "csv_import.job",
+    "outcome": "started",
+    "traceId": "f60ba339848f4e6bb29ffdba2ecc79c8",
+    "spanId": "33ea1b4c92926f1b"
+  },
+  {
+    "event": "csv_import.job",
+    "outcome": "completed",
+    "traceId": "f60ba339848f4e6bb29ffdba2ecc79c8",
+    "spanId": "33ea1b4c92926f1b"
+  }
+]

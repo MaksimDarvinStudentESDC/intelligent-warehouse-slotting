@@ -1,5 +1,6 @@
 package com.warehouse.slotting.service;
 
+import com.warehouse.slotting.tracing.WarehouseSpan;
 import com.warehouse.slotting.exception.UseCaseException;
 import com.warehouse.slotting.dto.RecommendationResponse;
 import com.warehouse.slotting.dto.RecommendationItemResponse;
@@ -40,16 +41,19 @@ public class RecommendationService {
                 .collect(Collectors.toUnmodifiableMap(RankingStrategy::key, Function.identity()));
     }
 
+    @WarehouseSpan("warehouse.recommendation")
     @Transactional(readOnly = true)
     public RecommendationResponse recommend(Long batchId, int topN) {
         return recommend(batchId, topN, NearestFeasibleStrategy.KEY);
     }
 
+    @WarehouseSpan("warehouse.recommendation")
     @Transactional(readOnly = true)
     public RecommendationResponse recommend(Long batchId, Integer topN, String strategy) {
         return recommendWithForecast(batchId, topN, strategy, null);
     }
 
+    @WarehouseSpan("warehouse.recommendation")
     @Transactional(readOnly = true)
     public RecommendationResponse recommendWithForecast(Long batchId, Integer topN, String strategy,
                                                          Integer forecastDays) {
@@ -67,6 +71,7 @@ public class RecommendationService {
         return recommend(batchId, limit, strategy, new EvaluationContext(LocalDate.now(clock), forecastDays));
     }
 
+    @WarehouseSpan("warehouse.recommendation")
     @Transactional(readOnly = true)
     public RecommendationResponse recommend(Long batchId, int topN, String strategy,
                                             EvaluationContext context) {
@@ -83,10 +88,15 @@ public class RecommendationService {
         if (BatchExpiryPolicy.isExpired(batch, context.evaluationDate())) {
             throw new UseCaseException(UseCaseException.Kind.INVALID_INPUT, "Expired batch cannot be ranked");
         }
-        Long warehouseId = batch.getProduct().getWarehouse().getId();
+        var product = batch.getProduct();
+        Long warehouseId = product.getWarehouse().getId();
 
-        List<Location> feasible = constraints.filterFeasible(batch,
-                locations.findByWarehouseIdAndIsActiveTrue(warehouseId));
+        // Exclude physically impossible locations before Hibernate materializes them.
+        // Keep the full shared constraint check (including bulk compatibility and batch status).
+        List<Location> candidates = locations.findPhysicallyFeasibleCandidates(
+                warehouseId, batch.getVolumeDm3(), batch.getWeightKg(),
+                product.getLengthMm(), product.getWidthMm(), product.getHeightMm());
+        List<Location> feasible = constraints.filterFeasible(batch, candidates);
 
         Map<Long, Location> byId = feasible.stream()
                 .collect(Collectors.toMap(Location::getId, Function.identity()));

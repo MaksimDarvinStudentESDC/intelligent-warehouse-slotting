@@ -109,17 +109,53 @@ class SecurityIntegrationTest {
                         {"login":"new-user","fullName":"New User","password":"secret7","role":"operator"}
                         """))
                 .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("password"))
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("secret7"))));
         verifyNoInteractions(userAdministration);
     }
-    @Test void noToken() throws Exception { mvc.perform(get("/api/warehouses/1/locations")).andExpect(status().isUnauthorized()); }
-    @Test void invalidToken() throws Exception { when(decoder.decode("bad")).thenThrow(new BadJwtException("invalid")); mvc.perform(get("/api/auth/me").header("Authorization","Bearer bad")).andExpect(status().isUnauthorized()); }
+    @Test void noToken() throws Exception {
+        mvc.perform(get("/api/warehouses/1/locations"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(header().string("WWW-Authenticate", "Bearer"))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+                .andExpect(jsonPath("$.path").value("/api/warehouses/1/locations"))
+                .andExpect(jsonPath("$.fieldErrors").isArray())
+                .andExpect(jsonPath("$.requestId").isString());
+    }
+    @Test void invalidToken() throws Exception {
+        when(decoder.decode("bad")).thenThrow(new BadJwtException("private-token-decoder-detail"));
+        mvc.perform(get("/api/auth/me").header("Authorization","Bearer bad"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("WWW-Authenticate", org.hamcrest.Matchers.containsString("invalid_token")))
+                .andExpect(header().string("WWW-Authenticate", org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("private-token-decoder-detail"))))
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("private-token-decoder-detail"))));
+    }
+
+    @Test void forbiddenUsesTheSameEnvelope() throws Exception {
+        account(UserRole.operator, true);
+        mvc.perform(get("/api/admin/users").header("Authorization", "Bearer test-token"))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"))
+                .andExpect(jsonPath("$.path").value("/api/admin/users"))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.message").isString())
+                .andExpect(jsonPath("$.requestId").isString());
+        verifyNoInteractions(userAdministration);
+    }
     @Test void disabledAccount() throws Exception { account(UserRole.operator,false); mvc.perform(get("/api/auth/me").header("Authorization","Bearer test-token")).andExpect(status().isUnauthorized()); }
     @Test void missingAccount() throws Exception { account(UserRole.operator,true); when(users.findById(1L)).thenReturn(Optional.empty()); mvc.perform(get("/api/auth/me").header("Authorization","Bearer test-token")).andExpect(status().isUnauthorized()); }
     @Test void publicLogin() throws Exception {
         when(auth.login(any())).thenReturn(new LoginResponse("token","Bearer",1800,new UserResponse(1L,"test","Test",UserRole.operator)));
         mvc.perform(post("/api/auth/login").contentType("application/json").content("{\"login\":\"test\",\"password\":\"password\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.accessToken").value("token")).andExpect(jsonPath("$.user.role").value("operator")).andExpect(jsonPath("$.user.passwordHash").doesNotExist());
     }
-    @Test void invalidCredentials() throws Exception { when(auth.login(any())).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED)); mvc.perform(post("/api/auth/login").contentType("application/json").content("{\"login\":\"test\",\"password\":\"wrong\"}")).andExpect(status().isUnauthorized()); }
-    @Test void invalidLoginBody() throws Exception { mvc.perform(post("/api/auth/login").contentType("application/json").content("{}")).andExpect(status().isBadRequest()); verifyNoInteractions(auth); }
+    @Test void invalidCredentials() throws Exception { when(auth.login(any())).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED)); mvc.perform(post("/api/auth/login").contentType("application/json").content("{\"login\":\"test\",\"password\":\"wrong\"}")).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED")); }
+    @Test void invalidLoginBody() throws Exception { mvc.perform(post("/api/auth/login").contentType("application/json").content("{}")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR")); verifyNoInteractions(auth); }
 }

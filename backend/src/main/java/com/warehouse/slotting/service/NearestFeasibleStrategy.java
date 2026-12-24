@@ -1,5 +1,6 @@
 package com.warehouse.slotting.service;
 
+import com.warehouse.slotting.tracing.WarehouseSpan;
 import com.warehouse.slotting.dto.RecommendationItemResponse;
 import com.warehouse.slotting.entity.Batch;
 import com.warehouse.slotting.entity.Location;
@@ -20,14 +21,14 @@ public class NearestFeasibleStrategy implements RankingStrategy {
     }
 
     @Override
+    @WarehouseSpan("warehouse.rank.nearest_feasible")
     public List<RecommendationItemResponse> rank(Batch batch, List<Location> feasible, int topN, EvaluationContext context) {
-        List<Location> sorted = feasible.stream()
-                .sorted(order(Location::getDistanceToReceivingM, Location::getId))
-                .toList();
+        List<Location> selected = TopNSelector.select(feasible, topN,
+                order(Location::getDistanceToReceivingM, Location::getId));
         return IntStream
-                .range(0, Math.min(topN, sorted.size()))
+                .range(0, selected.size())
                 .mapToObj(index -> {
-                    Location location = sorted.get(index);
+                    Location location = selected.get(index);
                     return new RecommendationItemResponse(index + 1, location.getId(),
                             location.getCode(), location.getDistanceToReceivingM(),
                             "Passes hard constraints; nearest feasible location by distance from receiving (m)", null, location.getVersion());

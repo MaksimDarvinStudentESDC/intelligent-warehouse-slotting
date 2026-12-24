@@ -1,4 +1,5 @@
 import { candidates, occupancyReport } from './occupancy.mjs';
+import { createDiagnostics, orderedSizes } from './nfr9-diagnostics.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -13,7 +14,8 @@ const smoke=cfg.mode==='smoke', warm=smoke?1:15, count=smoke?3:100;
 const extended=cfg.mode==='extended';
 const occupancy=cfg.mode==='occupancy';
 let pct=0;
-const sizes=smoke?[50,1000]:(extended||occupancy)?[1000,5000,10000]:[50,100,200,500,1000];
+const standardSizes=smoke?[50,1000]:(extended||occupancy)?[1000,5000,10000]:[50,100,200,500,1000];
+const sizes=cfg.nfr9?orderedSizes(standardSizes,cfg.order):standardSizes;
 const strategies=['nearest_feasible','pick_frequency','weighted_score'];
 const file=name=>path.join(cfg.directory,name);
 const save=(name,data)=>fs.writeFileSync(file(name),data);
@@ -24,6 +26,7 @@ function sql(input) {
     'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','warehouse_admin','-d','warehouse_slotting_nfr'],
     {input,encoding:'utf8',timeout:60000}).trim();
 }
+const diagnostic=cfg.nfr9?createDiagnostics(cfg,sql,file):null;
 const agent=new http.Agent({keepAlive:true,maxSockets:1});
 async function request(route,token) {
   return new Promise((resolve,reject)=>{
@@ -69,6 +72,7 @@ async function series(n,c,id,strategy,token,eligible) {
   const expected=allowed?allowed.size:n-(c===3?4:3);
   const route='/api/recommendations/batches/'+id+'?topN=5&strategy='+strategy;
   for(let i=0;i<warm;i++) validate(await request(route,token),id,strategy,expected,allowed);
+  const beforeQueries=diagnostic?.snapshot();
   const startCalls=calls(), ms=[];
   for(let i=1;i<=count;i++) {
     let r;
@@ -84,6 +88,7 @@ async function series(n,c,id,strategy,token,eligible) {
   }
   const selects=(calls()-startCalls)/count;
   assert.ok(selects>0,'Missing SQL telemetry');
+  if(diagnostic) diagnostic.record(beforeQueries,diagnostic.snapshot(),{locations:n,occupancy_pct:pct,case:'C'+c,strategy,requests:count,feasible:expected});
   const metrics=statistics(ms);
   rows.push({n,c,pct,expected,strategy,selects,...metrics});
   add('summary.csv',[n,'C'+c,strategy,expected,count,0,...Object.values(metrics).map(round),selects]);
@@ -96,7 +101,7 @@ function report() {
   let review=false;
   const lines=['| Case | Strategy | P95 by size (ms) | Max growth / size growth | SELECT/request range |','|---|---|---|---:|---|'];
   for(const last of referenceRows){
-    const group=rows.filter(x=>x.c===last.c&&x.strategy===last.strategy);
+    const group=rows.filter(x=>x.c===last.c&&x.strategy===last.strategy).sort((a,b)=>a.n-b.n);
     const growth=Math.max(...group.slice(1).map((x,i)=>(x.p95/group[i].p95)/(x.n/group[i].n)));
     const q=group.map(x=>x.selects);
     if(growth>1||Math.max(...q)>Math.min(...q)) review=true;
@@ -107,7 +112,7 @@ function report() {
   save('report.md',['# Recommendation benchmark',cfg.project+' · '+new Date().toISOString(),
     'NFR1: **'+verdict+'**. Worst P95 at 1,000 locations: '+round(worst)+' ms. Limit: 1,000 ms per series.',
     ...(extended ? ['Exploratory scale test. NFR1 applies only at 1,000 locations. One serial client and one occupied location.',
-      ...sizes.slice(1).map(n=>{
+      ...sizes.filter(n=>n!==1000).sort((a,b)=>a-b).map(n=>{
         const subset=rows.filter(x=>x.n===n);
         assert.equal(subset.length,9);
         const slowest=subset.reduce((a,b)=>a.p95>b.p95?a:b);
@@ -127,9 +132,21 @@ async function run(){
   assert.equal(sql('SELECT current_database()'),'warehouse_slotting_nfr');
   const ids=sql(source('fixture.sql')).split(',').map(Number);
   assert.ok(ids.length===3&&ids.every(Number.isSafeInteger));
+  if(diagnostic) await diagnostic.init(sizes,warm,count);
   for (const n of sizes) {
     console.log("Active locations:",n);
-    assert.equal(sql(source('grow.sql').replace('__SIZE__',String(n))),String(n));
+    if(diagnostic){
+      const current=Number(sql('SELECT count(*) FROM locations WHERE is_active'));
+      assert.ok(Number.isSafeInteger(current)&&current>0);
+      const fixture=current>n?'nfr9-shrink.sql':'grow.sql';
+      assert.equal(sql(source(fixture).replace('__SIZE__',String(n))),String(n));
+      // Normalize dead tuples/physical size between growth orders on this isolated test DB.
+      // No vacuum, plan logging, or other diagnostic SQL runs during a timed HTTP request.
+      sql('VACUUM (FULL, ANALYZE) locations;');
+      sql('VACUUM (FULL, ANALYZE) batches;');
+    }else{
+      assert.equal(sql(source('grow.sql').replace('__SIZE__',String(n))),String(n));
+    }
     for(const level of occupancy?[50,80,95]:[0]){
       pct=level;
       let eligible;
@@ -142,15 +159,29 @@ async function run(){
       assert.equal(auth.status,200);
       const token=JSON.parse(auth.body).accessToken;
       assert.ok(token);
+      if(diagnostic) diagnostic.metrics({locations:n,occupancy_pct:pct,point:"before"});
       const before=indexes();
       for(let i=0;i<3;i++) for(const strategy of strategies) await series(n,i+1,ids[i],strategy,token,eligible);
       await new Promise(resolve=>setTimeout(resolve,1200));
       const after=indexes();
       for(const [key,value] of Object.entries(after)) add('indexes.csv',[n,key,value-(before[key]||0)]);
-      assert.ok(Object.keys(after).some(k=>after[k]>before[k]),'No index scans captured');
+      // Preserve baseline behavior; in diagnostic mode zero observed index deltas
+      // are evidence to review rather than grounds to discard a completed series.
+      if(!diagnostic)assert.ok(Object.keys(after).some(k=>after[k]>before[k]),'No index scans captured');
+      if(diagnostic){
+        diagnostic.metrics({locations:n,occupancy_pct:pct,point:"after"});
+        const extra=[];
+        for(let i=0;i<3;i++)for(const strategy of strategies){
+          const c=i+1,id=ids[i],allowed=occupancy?eligible[i]:undefined;
+          const expected=allowed?allowed.size:n-(c===3?4:3);
+          extra.push({c,strategy,run:async()=>validate(await request('/api/recommendations/batches/'+id+'?topN=5&strategy='+strategy,token),id,strategy,expected,allowed)});
+        }
+        await diagnostic.plans(n,pct,extra);
+      }
     }
   }
   if(occupancy) save('report.md',occupancyReport(rows));
   else report();
+  if(diagnostic)diagnostic.finish(rows,sizes.length*(occupancy?3:1),smoke);
 }
 try { await run(); } finally { agent.destroy(); }

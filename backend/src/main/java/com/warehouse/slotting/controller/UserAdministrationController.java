@@ -9,11 +9,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -39,12 +37,6 @@ public class UserAdministrationController {
     }
 
     public record AssignRoleRequest(@NotNull UserRole role) {}
-
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public Map<String, String> invalidRequest() {
-        return Map.of("message", "Check the account fields. The password must have at least 8 characters.");
-    }
 
     @GetMapping
     public List<AdminUserResponse> list() {

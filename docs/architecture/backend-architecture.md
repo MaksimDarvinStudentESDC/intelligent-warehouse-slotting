@@ -1,6 +1,6 @@
 # Backend architecture — placement and recommendations
 
-Java 25 / Spring Boot / Spring Security / Spring Data JPA / PostgreSQL 17 / Flyway. Controllers expose DTOs; services coordinate business operations; repositories manage persistence. Flyway migrations V1–V4 are present.
+Java 25 / Spring Boot / Spring Security / Spring Data JPA / PostgreSQL 17 / Flyway. Controllers expose DTOs; services coordinate business operations; repositories manage persistence. Flyway migrations V1–V9 are present.
 
 ```mermaid
 flowchart TD
@@ -33,7 +33,8 @@ flowchart TD
   B2 --> CR[LatestProductClassificationRepository]
   WS --> CR
   WS --> CP[WeightedScoreConfigProvider]
-  CP --> DB[(PostgreSQL strategy_configs)]
+  CP --> CACHE[Spring Cache / Caffeine]
+  CACHE -->|Miss or expiry| DB[(PostgreSQL strategy_configs)]
   WS --> CALC[WeightedScoreCalculator]
 ```
 
@@ -42,3 +43,12 @@ The read-only service selects a strategy by key, creates an EvaluationContext fr
 ## Stage 7 recommendation updates
 
 RecommendationService resolves omitted topN from StrategyConfigRepository and delegates to the common bulk feasibility filter. CompatibilityConflictRepository retrieves conflicting location IDs in one query for grouped products; ungrouped products skip it. The shared evaluator is reused by individual checks and placement. Ranking strategies are registered through constructor injection. Read-only transactions do not freeze classification or configuration across experiments. Potential lazy zone loads and database/Java validation differences are deferred.
+
+
+## Configuration caching
+
+The active immutable weighted-score configuration is cached using Spring Cache and Caffeine (one entry, 60-second default TTL, synchronized loading). PostgreSQL remains the source of truth. Dynamic constraints, classifications, topN and ranking results are not cached. See [caching layer](caching-layer.md) for consistency, configuration and verification details.
+
+## Distributed tracing
+
+HTTP traces, selected service/repository spans and CSV worker context propagation integrate with the existing observability stack through OpenTelemetry OTLP and Tempo. See [distributed tracing](distributed-tracing.md) for boundaries, privacy controls, configuration and verification.

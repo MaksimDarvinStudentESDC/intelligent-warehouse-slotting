@@ -11,7 +11,7 @@ class ClassificationCalculatorTest {
     private final ClassificationCalculator calculator = new ClassificationCalculator();
 
     @Test
-    void abcUsesShareBeforeCurrentProduct() {
+    void abcUsesShareBeforeCurrentProductAndHandlesZeroDemand() {
         assertEquals(ClassificationCalculator.AbcClass.A,
                 calculator.calculateAbc(0, 100, 0.80, 0.15));
         assertEquals(ClassificationCalculator.AbcClass.A,
@@ -20,10 +20,6 @@ class ClassificationCalculatorTest {
                 calculator.calculateAbc(80, 100, 0.80, 0.15));
         assertEquals(ClassificationCalculator.AbcClass.C,
                 calculator.calculateAbc(95, 100, 0.80, 0.15));
-    }
-
-    @Test
-    void zeroTotalPicksBelongsToC() {
         assertEquals(ClassificationCalculator.AbcClass.C,
                 calculator.calculateAbc(0, 0, 0.80, 0.15));
     }
