@@ -1,17 +1,17 @@
 # E4/E5 recommendation and receiving traceability
 
-Source: BA_Maksim_Darvin.pdf, Appendix A, pp. 27–29; NFR1, NFR6, NFR7. Updated: 1 December 2026, project archive (13)(1). Implementation review and previously supplied manual evidence; no new application or test execution.
+Source: BA_Maksim_Darvin.pdf, Appendix A, pp. 27–29; NFR1, NFR6, NFR7. Baseline implementation review: 1 December 2026, project archive (13)(1). SI3 follow-up added 24 December 2026 from the moderator’s reported independent user assessment and supplied UI captures. Other dated checks retain their original scope; no new automated test execution is claimed.
 
 | Story | Implementation and evidence | Remaining acceptance work |
 |---|---|---|
 | US4.1 Must | RecommendationService, three strategies, topN 1–100, empty state and deterministic ranking; repeated requests previously checked | Default topN now read from settings; local p95 passed at 1,000 locations; largest final experiment size still to be confirmed |
 | US4.2 Must | WeightedScoreCalculator ABC/XYZ and distance curves; existing calculator/scenario tests, previously reported passing | Experimental KPI improvement not established |
 | US4.3 Must | Shelf-life urgency and outbound access tier; neutral factor for long shelf life; prior short-life and expiry scenarios | SI1 experimental measurement pending |
-| US4.4 Must | RecommendationCard and ScoreBreakdown; backend explanations and weighted contributions, three-decimal display | SI2 reached 100% in MEDIUM validation. Human understanding awaits SI3. |
+| US4.4 Must | RecommendationCard and ScoreBreakdown; backend explanations and weighted contributions, three-decimal display | SI2 reached 100% in MEDIUM validation; human explanation understanding verified in the limited [SI3 assessment](../testing/evidence/SI3-session.md) (2/2 participants passed; limitations apply). |
 | US4.5 Must | B1 receiving distance, B2 ABC tier and outbound distance, shared feasibility and interface, deterministic ties | Freeze zone boundaries in experiment protocol |
 | US4.6 Could | PostgreSQL default weights, validated by WeightedScoreConfig | Manager editing, versioned change workflow and reset not implemented |
 | US5.1 Must | Register then recommend on same screen; field validation and retry for existing batch | Catalog dropdown passes the selected product ID |
-| US5.2 Must | All ranked cards show free and projected remaining capacity, inline explanations | Formal NFR6 usability assessment pending |
+| US5.2 Must | All ranked cards show free and projected remaining capacity, inline explanations | Verified in the limited [SI3 assessment](../testing/evidence/SI3-session.md); both participants correctly interpreted projected capacity (2/2 on Q3). |
 | US5.3 Must | Transactional confirmation, locks, version check, constraints and conflict refresh | PostgreSQL concurrency passed, forced rollback remains unverified; refresh operator-triggered; some conflict reasons generalized in UI |
 | US5.4 Should | Alternative feasible location can be selected | Mandatory reason recorded in movement history |
 
@@ -30,3 +30,13 @@ The stale scenario is sequential, not proof of concurrent safety. The demonstrat
 ## Stage 7 evidence
 
 Batch 37 returned 37 feasible locations for all strategies. Configured Top N of 3 returned three items for each strategy; explicit 7 returned seven weighted items; restored default 5 returned five. Shared weighted scores and ordering remained unchanged. Boundary and regression tests were reported passing by the developer. See [performance evidence](../testing/recommendation-performance.md). CI for the final commit is pending.
+
+## SI3 / NFR6 follow-up — 24 December 2026
+
+| Requirement | Status (scope-limited) | Evidence / qualification |
+|---|---|---|
+| US4.4 — understandable explanation | Verified in the assessed sample | Technical availability and contribution consistency plus the independent SI3 assessment: 2/2 reached the threshold. Both understood Q1–Q4; P02 needed help with Q5. |
+| US5.2 — ranked locations, reasons and available capacity | Verified in the assessed sample | A screenshot shows the ranked recommendation, explanation and projected remaining volume and weight; both participants answered Q3 correctly. |
+| NFR6 (Should) — main-flow usability and explanation comprehension | Target achieved / verified in the assessed sample | Recommendations appear within the receiving flow, with no additional screens needed to see the ranking. SI3 = 100% (2/2 at least 4/5); item-level accuracy = 90% (9/10). |
+
+[Detailed protocol, actual answers and evidence](../testing/evidence/SI3-session.md). The participants were general users, not domain specialists. This evidence does not establish usability for the entire target operator population. Scenario C was reported by the moderator without a supplied screenshot; the running revision was not captured. The missing-expiry warning is a candidate for improved discoverability. Other requirements and final optimization conclusions are unchanged.

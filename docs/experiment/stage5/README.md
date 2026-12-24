@@ -1,6 +1,6 @@
 # Stage 5 acceptance · US6.1 and US6.3
 
-**Research outcome: partially achieved.** In all three scenario types, the optimized strategy reduced mean putaway distance and completed relocations against both baselines. Final volume utilization was identical, at about 95% in S2. All strategies accepted every incoming batch and recorded zero hard-constraint violations. SI2 explanation coverage was 100%. SI3 remains pending a separate assessment.
+**Research outcome: partially achieved.** In all three scenario types, the optimized strategy reduced mean putaway distance and completed relocations against both baselines. Final volume utilization was identical, at about 95% in S2. All strategies accepted every incoming batch and recorded zero hard-constraint violations. SI2 explanation coverage was 100%. SI3 was outside the original frozen simulation and was evaluated separately on 24 December 2026: 2/2 independent general users met the 4/5 threshold (100% SI3; 9/10 unassisted answers). See the [SI3 session](../../testing/evidence/SI3-session.md) for the small-sample and evidence limitations. The historical freeze and overall Partially achieved research outcome are unchanged.
 
 ## Validation results
 

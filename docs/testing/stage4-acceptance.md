@@ -31,7 +31,7 @@ All 900 recommendation requests and 400 constraint-detail requests succeeded. [R
 - **US3.1:** excluded the locations with insufficient volume, insufficient weight capacity and excessive dimensions. The direct constraint endpoint returned the corresponding reason codes. The C3 case also confirmed exclusion and the code for incompatible inventory.
 - **US4.1:** verified configured default Top N = 5, explicit Top N = 2 and 100, stable result prefixes, repeatability, descending weighted score, and 0 feasible locations with an empty list. The frontend displays an explicit message for the empty result.
 - **US4.4:** checked explanations on 900 returned entries across the nine scenario/strategy combinations. Raw weighted factor contributions summed to the total within floating-point tolerance for 300 weighted entries. The API total is used for ranking. The frontend shows the display-rounding difference only when the rounded values require it.
-- **SI3:** operator or independent expert assessment remains open. The technical checks establish explanation availability and numerical consistency. They do not measure participant comprehension.
+- **SI3 at the 2026-12-06 technical run:** human assessment had not yet been performed. The technical checks establish explanation availability and numerical consistency, not participant comprehension. A subsequent independent usability assessment on 2026-12-24 is documented below.
 
 ## SI3 operator checklist
 
@@ -44,3 +44,7 @@ Show an operator a weighted recommendation with at least two feasible locations,
 5. If the card says classification or expiry was unavailable, how was that factor handled? Ask this on a card with the relevant notice.
 
 Record the number of correct items out of five and note any misunderstanding. Agree the formal threshold before the main usability assessment, as described in the BA.
+
+## Follow-up — SI3 (24 December 2026)
+
+Two independent general users without specialist logistics knowledge completed the five-item checklist using three real UI scenarios. P01 scored 5/5 and P02 scored 4/5 (Q5 required a hint and was not credited). Both met the pre-session threshold of at least 4/5: SI3 = 2/2 (100%); independent item-level accuracy = 9/10 (90%). The [completed session](evidence/SI3-session.md) contains the anonymized answers, scenario evidence, and limitations (small non-domain sample, moderator-reported Q5 without a supplied screenshot, exact running revision not captured). It supports explanation usability (US4.4, US5.2, NFR6) in this limited assessment, without altering the historical technical performance measurements.
