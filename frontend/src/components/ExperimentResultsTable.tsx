@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import SortableHeader from './ui/SortableHeader';
+import { sortRows, useTableSort } from '../utils/tableSort';
 import {
   strategies,
   strategyNames,
@@ -29,13 +31,22 @@ export default function ExperimentResultsTable({
   comparison?: Comparison;
 }) {
   const [selected, setSelected] = useState('');
+  const { sort, changeSort } = useTableSort<'checkpoint' | (typeof strategies)[number]>(
+    'checkpoint',
+  );
   const keys = [...new Set(rows.map((r) => `${r.scenario.type} / ${r.scenario.seed}`))];
   const key = keys.includes(selected) ? selected : keys[0];
   const group = rows.filter((r) => `${r.scenario.type} / ${r.scenario.seed}` === key);
   const byStrategy = strategies.map((s) => group.find((r) => r.strategy === s));
-  const checkpoints = [
-    ...new Set(group.flatMap((r) => Object.keys(r.metrics.checkpointUtilization))),
-  ].sort((a, b) => Number(a) - Number(b));
+  const checkpoints = sortRows(
+    [...new Set(group.flatMap((r) => Object.keys(r.metrics.checkpointUtilization)))],
+    sort,
+    (checkpoint, column) =>
+      column === 'checkpoint'
+        ? Number(checkpoint)
+        : group.find((r) => r.strategy === column)?.metrics.checkpointUtilization[checkpoint],
+    (a, b) => Number(a) - Number(b),
+  );
   const tuning = rows[0]?.scenario.purpose === 'TUNING';
   if (!rows.length) return <p>No completed results yet.</p>;
   return (
@@ -90,16 +101,27 @@ export default function ExperimentResultsTable({
         <table>
           <thead>
             <tr>
-              <th>Checkpoint</th>
+              <SortableHeader
+                column="checkpoint"
+                label="Checkpoint"
+                sort={sort}
+                onSort={changeSort}
+              />
               {strategies.map((s) => (
-                <th key={s}>{strategyNames[s]}</th>
+                <SortableHeader
+                  key={s}
+                  column={s}
+                  label={strategyNames[s]}
+                  sort={sort}
+                  onSort={changeSort}
+                />
               ))}
             </tr>
           </thead>
           <tbody>
             {checkpoints.map((cp) => (
               <tr key={cp}>
-                <th>{cp}</th>
+                <th scope="row">{cp}</th>
                 {byStrategy.map((r, i) => (
                   <td key={strategies[i]}>{formatMetric(r?.metrics.checkpointUtilization[cp])}</td>
                 ))}

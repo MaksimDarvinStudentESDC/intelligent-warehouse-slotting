@@ -1,3 +1,5 @@
+import SortableHeader from '../components/ui/SortableHeader';
+import { sortRows, useTableSort } from '../utils/tableSort';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError, api } from '../services/apiClient';
@@ -58,6 +60,7 @@ export default function ProductImportPage() {
   const format = formats[type];
   const [file, setFile] = useState<File | null>(null);
   const [jobId, setJobId] = useState<number | null>(null);
+  const { sort, changeSort } = useTableSort<'line' | 'reason'>('line');
   const submit = useMutation({
     mutationFn: ({
       selectedFile,
@@ -81,6 +84,12 @@ export default function ProductImportPage() {
       state.data?.status === 'completed' || state.data?.status === 'failed' ? false : 1000,
   });
   const job = result.data;
+  const errors = sortRows(
+    job?.errors ?? [],
+    sort,
+    (error, key) => error[key],
+    (a, b) => a.line - b.line,
+  );
   const processed = job ? job.imported + job.skipped + job.failed : 0;
   const busy =
     submit.isPending ||
@@ -185,12 +194,22 @@ export default function ProductImportPage() {
                   <table>
                     <thead>
                       <tr>
-                        <th scope="col">Line</th>
-                        <th scope="col">Reason</th>
+                        <SortableHeader
+                          column="line"
+                          label="Line"
+                          sort={sort}
+                          onSort={changeSort}
+                        />
+                        <SortableHeader
+                          column="reason"
+                          label="Reason"
+                          sort={sort}
+                          onSort={changeSort}
+                        />
                       </tr>
                     </thead>
                     <tbody>
-                      {job.errors.map((error) => (
+                      {errors.map((error) => (
                         <tr key={error.line}>
                           <td>{error.line}</td>
                           <td>{error.reason}</td>

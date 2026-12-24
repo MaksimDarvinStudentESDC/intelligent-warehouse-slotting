@@ -1,3 +1,5 @@
+import SortableHeader from '../components/ui/SortableHeader';
+import { sortRows, useTableSort } from '../utils/tableSort';
 import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Alert from '../components/ui/Alert';
@@ -30,6 +32,17 @@ export default function UserAdministrationPage() {
   const { user } = useAuth();
   const client = useQueryClient();
   const users = useQuery({ queryKey: usersKey, queryFn: listUsers });
+  const { sort, changeSort } = useTableSort<'login' | 'fullName' | 'role' | 'status'>('login');
+  const accounts = sortRows(
+    users.data ?? [],
+    sort,
+    (account, key) => {
+      if (key === 'role') return roleLabels[account.role];
+      if (key === 'status') return account.active ? 'Active' : 'Inactive';
+      return account[key];
+    },
+    (a, b) => a.id - b.id,
+  );
   const [action, setAction] = useState<{ target: ManagedUser; type: 'role' | 'deactivate' } | null>(
     null,
   );
@@ -221,15 +234,25 @@ export default function UserAdministrationPage() {
               <table>
                 <thead>
                   <tr>
-                    <th scope="col">Login</th>
-                    <th scope="col">Full name</th>
-                    <th scope="col">Role</th>
-                    <th scope="col">Status</th>
+                    <SortableHeader column="login" label="Login" sort={sort} onSort={changeSort} />
+                    <SortableHeader
+                      column="fullName"
+                      label="Full name"
+                      sort={sort}
+                      onSort={changeSort}
+                    />
+                    <SortableHeader column="role" label="Role" sort={sort} onSort={changeSort} />
+                    <SortableHeader
+                      column="status"
+                      label="Status"
+                      sort={sort}
+                      onSort={changeSort}
+                    />
                     <th scope="col">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {users.data.map((account) => (
+                  {accounts.map((account) => (
                     <tr key={account.id}>
                       <th scope="row">{account.login}</th>
                       <td>{account.fullName}</td>

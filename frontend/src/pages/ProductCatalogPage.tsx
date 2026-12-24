@@ -1,3 +1,5 @@
+import SortableHeader from '../components/ui/SortableHeader';
+import { sortRows, useTableSort } from '../utils/tableSort';
 import './ProductCatalogPage.css';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -186,6 +188,7 @@ export default function ProductCatalogPage() {
   const queryClient = useQueryClient();
   const catalog = useQuery({ queryKey: catalogKey, queryFn: getProductCatalog });
   const [query, setQuery] = useState('');
+  const { sort, changeSort } = useTableSort<'sku' | 'name'>('sku');
   const [action, setAction] = useState<
     { type: 'create' } | { type: 'edit' | 'archive'; product: CatalogProduct } | null
   >(null);
@@ -228,9 +231,14 @@ export default function ProductCatalogPage() {
     },
   });
   const search = query.trim().toLowerCase();
-  const products = catalog.data?.filter(
-    (product) =>
-      product.sku.toLowerCase().includes(search) || product.name.toLowerCase().includes(search),
+  const products = sortRows(
+    (catalog.data ?? []).filter(
+      (product) =>
+        product.sku.toLowerCase().includes(search) || product.name.toLowerCase().includes(search),
+    ),
+    sort,
+    (product, key) => product[key],
+    (a, b) => a.id - b.id,
   );
   function open(type: 'edit' | 'archive', product: CatalogProduct) {
     mutation.reset();
@@ -344,8 +352,8 @@ export default function ProductCatalogPage() {
               <table>
                 <thead>
                   <tr>
-                    <th scope="col">SKU</th>
-                    <th scope="col">Product</th>
+                    <SortableHeader column="sku" label="SKU" sort={sort} onSort={changeSort} />
+                    <SortableHeader column="name" label="Product" sort={sort} onSort={changeSort} />
                     <th scope="col">Actions</th>
                   </tr>
                 </thead>

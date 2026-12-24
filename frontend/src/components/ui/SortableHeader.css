@@ -1,0 +1,32 @@
+thead th.sortable-header {
+  padding: 0;
+}
+
+.sortable-header-button {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sortable-header-button:hover,
+.sortable-header[aria-sort] .sortable-header-button {
+  color: #0b6e80;
+}
+
+.sortable-header-button:focus-visible {
+  outline-offset: -3px;
+}
+
+.sortable-header-button span {
+  flex-shrink: 0;
+}

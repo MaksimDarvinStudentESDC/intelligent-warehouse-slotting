@@ -1,3 +1,5 @@
+import SortableHeader from '../components/ui/SortableHeader';
+import { compareLabels, sortRows, useTableSort } from '../utils/tableSort';
 import WarehouseStructurePanel from '../components/WarehouseStructurePanel';
 import Select from '../components/ui/Select';
 import Input from '../components/ui/Input';
@@ -8,7 +10,6 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getLocations } from '../services/locationService';
 import type { Location } from '../types/api';
-import './LocationsPage.css';
 
 const volume = new Intl.NumberFormat('en', { maximumFractionDigits: 3 });
 const utilization = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
@@ -22,17 +23,16 @@ const columns = [
 ] as const;
 type SortKey = (typeof columns)[number][0];
 
-const labels = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 const freeSpace = (location: Location) => Math.max(0, location.capacityDm3 - location.occupiedDm3);
 
 export default function LocationsPage({ canManage = false }: { canManage?: boolean }) {
   const [id, setId] = useState('1');
   const [zone, setZone] = useState('');
   const [onlyFreeSpace, setOnlyFreeSpace] = useState(false);
-  const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({
-    key: 'code',
-    descending: false,
-  });
+  const { sort, changeSort } = useTableSort<SortKey>('code');
+  const { sort: utilizationSort, changeSort: changeUtilizationSort } = useTableSort<
+    'label' | 'occupied' | 'capacity' | 'utilization'
+  >('label');
 
   const q = useQuery({
     queryKey: ['locations', id],
@@ -58,38 +58,27 @@ export default function LocationsPage({ canManage = false }: { canManage?: boole
   }
   const zoneIds = [...byZone.keys()].sort((a, b) => a - b);
   const selectedZone = zoneIds.some((zoneId) => String(zoneId) === zone) ? zone : '';
-  function sortValue(location: Location): string | number {
-    if (sort.key === 'zone') {
-      return byZone.get(location.zoneId)?.label ?? `Zone ${location.zoneId}`;
-    }
-    if (sort.key === 'freeSpace') return freeSpace(location);
-    return location[sort.key];
-  }
-
-  const visibleLocations = locations
-    .filter(
+  const visibleLocations = sortRows(
+    locations.filter(
       (location) =>
         (!selectedZone || String(location.zoneId) === selectedZone) &&
         (!onlyFreeSpace || freeSpace(location) > 0),
-    )
-    .sort((a, b) => {
-      const first = sortValue(a);
-      const second = sortValue(b);
-      const difference =
-        typeof first === 'number' && typeof second === 'number'
-          ? first - second
-          : labels.compare(String(first), String(second));
-      return (
-        difference * (sort.descending ? -1 : 1) || labels.compare(a.code, b.code) || a.id - b.id
-      );
-    });
-
-  function changeSort(key: SortKey) {
-    setSort((previous) => ({
-      key,
-      descending: key === previous.key && !previous.descending,
-    }));
-  }
+    ),
+    sort,
+    (location: Location, key) => {
+      if (key === 'zone') return byZone.get(location.zoneId)?.label ?? `Zone ${location.zoneId}`;
+      if (key === 'freeSpace') return freeSpace(location);
+      return location[key];
+    },
+    (a, b) => compareLabels(a.code, b.code) || a.id - b.id,
+  );
+  const zoneTotals = sortRows(
+    zoneIds.map((id) => ({ id, ...byZone.get(id)! })),
+    utilizationSort,
+    (row, key) =>
+      key === 'utilization' ? (row.capacity > 0 ? row.occupied / row.capacity : null) : row[key],
+    (a, b) => a.id - b.id,
+  );
 
   return (
     <>
@@ -124,18 +113,43 @@ export default function LocationsPage({ canManage = false }: { canManage?: boole
               <table>
                 <thead>
                   <tr>
-                    <th scope="col">Scope</th>
-                    <th scope="col">Occupied (dm³)</th>
-                    <th scope="col">Capacity (dm³)</th>
-                    <th scope="col">Utilization</th>
+                    <SortableHeader
+                      column="label"
+                      label="Scope"
+                      sort={utilizationSort}
+                      onSort={changeUtilizationSort}
+                    />
+                    <SortableHeader
+                      column="occupied"
+                      label="Occupied (dm³)"
+                      sort={utilizationSort}
+                      onSort={changeUtilizationSort}
+                    />
+                    <SortableHeader
+                      column="capacity"
+                      label="Capacity (dm³)"
+                      sort={utilizationSort}
+                      onSort={changeUtilizationSort}
+                    />
+                    <SortableHeader
+                      column="utilization"
+                      label="Utilization"
+                      sort={utilizationSort}
+                      onSort={changeUtilizationSort}
+                    />
                   </tr>
                 </thead>
                 <tbody>
                   {[
-                    { label: 'Warehouse total', occupied: totalOccupied, capacity: totalCapacity },
-                    ...zoneIds.map((id) => byZone.get(id)!),
-                  ].map(({ label, occupied, capacity }) => (
-                    <tr key={label}>
+                    {
+                      id: 'total',
+                      label: 'Warehouse total',
+                      occupied: totalOccupied,
+                      capacity: totalCapacity,
+                    },
+                    ...zoneTotals,
+                  ].map(({ id, label, occupied, capacity }) => (
+                    <tr key={id}>
                       <th scope="row">{label}</th>
                       <td>{volume.format(occupied)}</td>
                       <td>{volume.format(capacity)}</td>
@@ -203,29 +217,13 @@ export default function LocationsPage({ canManage = false }: { canManage?: boole
               <thead>
                 <tr>
                   {columns.map(([key, label]) => (
-                    <th
+                    <SortableHeader
                       key={key}
-                      scope="col"
-                      className="locations-sort-header"
-                      aria-sort={
-                        sort.key === key
-                          ? sort.descending
-                            ? 'descending'
-                            : 'ascending'
-                          : undefined
-                      }
-                    >
-                      <button
-                        type="button"
-                        className="locations-sort"
-                        onClick={() => changeSort(key)}
-                      >
-                        {label}
-                        <span aria-hidden="true">
-                          {sort.key === key ? (sort.descending ? '↓' : '↑') : '↕'}
-                        </span>
-                      </button>
-                    </th>
+                      column={key}
+                      label={label}
+                      sort={sort}
+                      onSort={changeSort}
+                    />
                   ))}
                 </tr>
               </thead>

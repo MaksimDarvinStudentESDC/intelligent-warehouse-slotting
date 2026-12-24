@@ -1,3 +1,5 @@
+import SortableHeader from '../components/ui/SortableHeader';
+import { sortRows, useTableSort } from '../utils/tableSort';
 import { useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import Alert from '../components/ui/Alert';
@@ -6,7 +8,6 @@ import Card from '../components/ui/Card';
 import Input from '../components/ui/Input';
 import Select from '../components/ui/Select';
 import { api } from '../services/apiClient';
-import './ClassificationPage.css';
 
 type ClassificationResult = {
   runId: number;
@@ -35,7 +36,11 @@ const columns = [
   ['movementCount', 'Picks'],
   ['cv', 'CV'],
 ] as const;
-type SortKey = (typeof columns)[number][0];
+const forecastColumns = [
+  ['forecastDaily', 'Forecast units/day'],
+  ['forecastTotal', 'Forecast total (units)'],
+] as const;
+type SortKey = (typeof columns)[number][0] | (typeof forecastColumns)[number][0];
 const abcOptions = [
   { value: '', label: 'All ABC classes' },
   ...['A', 'B', 'C'].map((value) => ({ value, label: value })),
@@ -52,8 +57,7 @@ const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionD
 export default function ClassificationPage() {
   const [abcFilter, setAbcFilter] = useState('');
   const [xyzFilter, setXyzFilter] = useState('');
-  const [sortKey, setSortKey] = useState<SortKey>('sku');
-  const [descending, setDescending] = useState(false);
+  const { sort, changeSort, setSort } = useTableSort<SortKey>('sku');
   const [formError, setFormError] = useState('');
   const run = useMutation({
     mutationFn: (data: Record<string, string | number>) =>
@@ -61,30 +65,36 @@ export default function ClassificationPage() {
         method: 'POST',
         body: JSON.stringify(data),
       }),
+    onSuccess: (result) => {
+      if (result.forecastDays == null) {
+        setSort((previous) =>
+          previous.key === 'forecastDaily' || previous.key === 'forecastTotal'
+            ? { key: 'sku', descending: false }
+            : previous,
+        );
+      }
+    },
   });
 
-  const visibleProducts = (run.data?.products ?? [])
-    .filter(
+  const forecastDays = run.data?.forecastDays;
+  const visibleProducts = sortRows(
+    (run.data?.products ?? []).filter(
       (item) =>
         (!abcFilter || item.abcClass === abcFilter) &&
         (!xyzFilter || (item.xyzClass ?? 'insufficient') === xyzFilter),
-    )
-    .sort((a, b) => {
-      const first = a[sortKey];
-      const second = b[sortKey];
-      if (first === null || second === null)
-        return Number(first === null) - Number(second === null);
-      const difference =
-        typeof first === 'number' && typeof second === 'number'
-          ? first - second
-          : String(first).localeCompare(String(second), 'en', { numeric: true });
-      return difference * (descending ? -1 : 1);
-    });
-
-  function changeSort(key: SortKey) {
-    setDescending(key === sortKey && !descending);
-    setSortKey(key);
-  }
+    ),
+    sort,
+    (item, key) => {
+      if (key === 'forecastDaily') return item.forecast?.dailyUnits;
+      if (key === 'forecastTotal') {
+        return item.forecast && forecastDays != null
+          ? item.forecast.dailyUnits * forecastDays
+          : null;
+      }
+      return item[key];
+    },
+    (a, b) => a.productId - b.productId,
+  );
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -104,6 +114,9 @@ export default function ClassificationPage() {
       return;
     }
     setFormError('');
+    if (!forecastDays && (sort.key === 'forecastDaily' || sort.key === 'forecastTotal')) {
+      setSort({ key: 'sku', descending: false });
+    }
     run.mutate({
       warehouseId: Number(form.get('warehouseId')),
       windowStart,
@@ -222,31 +235,16 @@ export default function ClassificationPage() {
                 <table>
                   <thead>
                     <tr>
-                      {columns.map(([key, label]) => (
-                        <th
-                          key={key}
-                          scope="col"
-                          aria-sort={
-                            key === sortKey ? (descending ? 'descending' : 'ascending') : undefined
-                          }
-                        >
-                          <button
-                            type="button"
-                            className="classification-sort"
-                            onClick={() => changeSort(key)}
-                          >
-                            {label}
-                            {key === sortKey && (
-                              <span aria-hidden="true"> {descending ? '↓' : '↑'}</span>
-                            )}
-                          </button>
-                        </th>
-                      ))}
-                      {run.data.forecastDays != null && (
-                        <>
-                          <th scope="col">Forecast units/day</th>
-                          <th scope="col">Forecast total (units)</th>
-                        </>
+                      {[...columns, ...(run.data.forecastDays != null ? forecastColumns : [])].map(
+                        ([key, label]) => (
+                          <SortableHeader
+                            key={key}
+                            column={key}
+                            label={label}
+                            sort={sort}
+                            onSort={changeSort}
+                          />
+                        ),
                       )}
                     </tr>
                   </thead>

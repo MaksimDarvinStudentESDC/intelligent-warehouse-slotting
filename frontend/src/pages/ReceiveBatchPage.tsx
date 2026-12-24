@@ -1,3 +1,5 @@
+import SortableHeader from '../components/ui/SortableHeader';
+import { sortRows, useTableSort } from '../utils/tableSort';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -105,6 +107,9 @@ function newBatchDefaults(): FormValues {
 
 export default function ReceiveBatchPage() {
   const [initialBatch] = useState(newBatchDefaults);
+  const { sort, changeSort } = useTableSort<
+    'batchCode' | 'quantity' | 'receivingDate' | 'expiryDate'
+  >('receivingDate');
   const automaticCode = useRef<string | null>(initialBatch.batchCode);
   const registering = useRef(false);
   const queryClient = useQueryClient();
@@ -165,9 +170,12 @@ export default function ReceiveBatchPage() {
       void queryClient.invalidateQueries({ queryKey: ['movements'] });
     },
   });
-  const awaiting = (batches.data ?? [])
-    .filter((batch) => batch.status === 'AWAITING_PUTAWAY')
-    .sort((a, b) => a.receivingDate.localeCompare(b.receivingDate) || a.id - b.id);
+  const awaiting = sortRows(
+    (batches.data ?? []).filter((batch) => batch.status === 'AWAITING_PUTAWAY'),
+    sort,
+    (batch, key) => batch[key],
+    (a, b) => a.id - b.id,
+  );
   const today = localToday();
 
   const {
@@ -839,10 +847,30 @@ export default function ReceiveBatchPage() {
                 <table>
                   <thead>
                     <tr>
-                      <th scope="col">Batch code</th>
-                      <th scope="col">Quantity</th>
-                      <th scope="col">Receiving date</th>
-                      <th scope="col">Expiry date</th>
+                      <SortableHeader
+                        column="batchCode"
+                        label="Batch code"
+                        sort={sort}
+                        onSort={changeSort}
+                      />
+                      <SortableHeader
+                        column="quantity"
+                        label="Quantity"
+                        sort={sort}
+                        onSort={changeSort}
+                      />
+                      <SortableHeader
+                        column="receivingDate"
+                        label="Receiving date"
+                        sort={sort}
+                        onSort={changeSort}
+                      />
+                      <SortableHeader
+                        column="expiryDate"
+                        label="Expiry date"
+                        sort={sort}
+                        onSort={changeSort}
+                      />
                       <th scope="col">Action</th>
                     </tr>
                   </thead>
