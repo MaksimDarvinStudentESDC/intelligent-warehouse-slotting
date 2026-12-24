@@ -51,7 +51,7 @@ jobs:
         run: mvn -B -ntp clean verify
 
       - name: Upload verified backend JAR
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/epic-6-experimental-evaluation'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
           name: backend-application
@@ -171,7 +171,7 @@ jobs:
   publish-images:
     name: Publish images to GHCR
     needs: [backend-tests, frontend-unit-tests, frontend-e2e-tests, openapi-validation, dependency-scan]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/epic-6-experimental-evaluation'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -251,7 +251,7 @@ jobs:
   publish-deployment-tag:
     name: Publish CodePipeline deployment tag
     needs: publish-images
-    if: vars.WAREHOUSE_CODEPIPELINE_RELEASES == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.WAREHOUSE_CODEPIPELINE_RELEASES == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
