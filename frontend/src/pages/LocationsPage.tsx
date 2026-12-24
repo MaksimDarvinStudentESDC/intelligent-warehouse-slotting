@@ -7,14 +7,32 @@ import Spinner from '../components/ui/Spinner';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getLocations } from '../services/locationService';
+import type { Location } from '../types/api';
+import './LocationsPage.css';
 
 const volume = new Intl.NumberFormat('en', { maximumFractionDigits: 3 });
 const utilization = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
+
+const columns = [
+  ['code', 'Location'],
+  ['zone', 'Zone'],
+  ['occupiedDm3', 'Occupied'],
+  ['capacityDm3', 'Capacity'],
+  ['freeSpace', 'Free space'],
+] as const;
+type SortKey = (typeof columns)[number][0];
+
+const labels = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+const freeSpace = (location: Location) => Math.max(0, location.capacityDm3 - location.occupiedDm3);
 
 export default function LocationsPage({ canManage = false }: { canManage?: boolean }) {
   const [id, setId] = useState('1');
   const [zone, setZone] = useState('');
   const [onlyFreeSpace, setOnlyFreeSpace] = useState(false);
+  const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({
+    key: 'code',
+    descending: false,
+  });
 
   const q = useQuery({
     queryKey: ['locations', id],
@@ -40,11 +58,38 @@ export default function LocationsPage({ canManage = false }: { canManage?: boole
   }
   const zoneIds = [...byZone.keys()].sort((a, b) => a - b);
   const selectedZone = zoneIds.some((zoneId) => String(zoneId) === zone) ? zone : '';
-  const visibleLocations = locations.filter(
-    (location) =>
-      (!selectedZone || String(location.zoneId) === selectedZone) &&
-      (!onlyFreeSpace || location.capacityDm3 > location.occupiedDm3),
-  );
+  function sortValue(location: Location): string | number {
+    if (sort.key === 'zone') {
+      return byZone.get(location.zoneId)?.label ?? `Zone ${location.zoneId}`;
+    }
+    if (sort.key === 'freeSpace') return freeSpace(location);
+    return location[sort.key];
+  }
+
+  const visibleLocations = locations
+    .filter(
+      (location) =>
+        (!selectedZone || String(location.zoneId) === selectedZone) &&
+        (!onlyFreeSpace || freeSpace(location) > 0),
+    )
+    .sort((a, b) => {
+      const first = sortValue(a);
+      const second = sortValue(b);
+      const difference =
+        typeof first === 'number' && typeof second === 'number'
+          ? first - second
+          : labels.compare(String(first), String(second));
+      return (
+        difference * (sort.descending ? -1 : 1) || labels.compare(a.code, b.code) || a.id - b.id
+      );
+    });
+
+  function changeSort(key: SortKey) {
+    setSort((previous) => ({
+      key,
+      descending: key === previous.key && !previous.descending,
+    }));
+  }
 
   return (
     <>
@@ -157,11 +202,31 @@ export default function LocationsPage({ canManage = false }: { canManage?: boole
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Location</th>
-                  <th scope="col">Zone</th>
-                  <th scope="col">Occupied</th>
-                  <th scope="col">Capacity</th>
-                  <th scope="col">Free space</th>
+                  {columns.map(([key, label]) => (
+                    <th
+                      key={key}
+                      scope="col"
+                      className="locations-sort-header"
+                      aria-sort={
+                        sort.key === key
+                          ? sort.descending
+                            ? 'descending'
+                            : 'ascending'
+                          : undefined
+                      }
+                    >
+                      <button
+                        type="button"
+                        className="locations-sort"
+                        onClick={() => changeSort(key)}
+                      >
+                        {label}
+                        <span aria-hidden="true">
+                          {sort.key === key ? (sort.descending ? '↓' : '↑') : '↕'}
+                        </span>
+                      </button>
+                    </th>
+                  ))}
                 </tr>
               </thead>
 
@@ -174,7 +239,7 @@ export default function LocationsPage({ canManage = false }: { canManage?: boole
                     <td>{byZone.get(l.zoneId)?.label}</td>
                     <td>{l.occupiedDm3} dm³</td>
                     <td>{l.capacityDm3} dm³</td>
-                    <td>{Math.max(0, l.capacityDm3 - l.occupiedDm3).toFixed(1)} dm³</td>
+                    <td>{freeSpace(l).toFixed(1)} dm³</td>
                   </tr>
                 ))}
               </tbody>
