@@ -45,3 +45,7 @@ Separately, the official Tempo 2.9.0 Linux binary was started with the delivered
 The shipped Tempo config passed its native config verification. YAML, Compose network/volume wiring, datasource UID references and the Loki regex were checked structurally, including matching an actual structured backend log line. The Docker Compose stack and live Grafana UI were not run in this workspace; the manual deployment and Grafana trace-to-logs navigation checks remain to be confirmed. Placement spans are instrumented; existing placement regression tests passed, while the placement trace itself is a separate manual visual check.
 
 See [implementation and manual instructions](../../../architecture/distributed-tracing.md).
+
+## Later author-reported visual check
+
+After the initial workspace-level verification above, the author confirmed successful Placement Tracing, Async Import Tracing and trace/log correlation in Loki. This is author-reported manual follow-up, not a replacement for the original captured OTLP evidence or a new EC2 trace test. See the [final release report](../final-release/README.md) for later regression scope.

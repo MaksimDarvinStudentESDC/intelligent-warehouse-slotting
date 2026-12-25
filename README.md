@@ -44,7 +44,15 @@ Implemented functionality:
 - Frontend strategy selection (weighted default), ranked cards, capacity snapshots and projected remaining capacity.
 - Transactional placement confirmation and movement history.
 
-Remaining work includes complete warehouse/catalog management, reproducible simulation, KPI comparison and full experimental validation.
+Additional implemented functionality includes:
+
+- Product catalogue creation, editing and archiving, with searchable warehouse-scoped compatibility groups; warehouse zones and storage locations with explicit create/edit modes; account administration.
+- Clickable sortable headers in supported data tables, including locations and utilization, with existing filtering preserved; ABC share A/B contextual help.
+- Asynchronous CSV imports with progress and error reporting; ABC/XYZ classification and an optional demand-forecast contribution.
+- Strategy experiments and comparative KPIs, warehouse utilization and movement/constraint-violation history.
+- Containerized deployment, GitHub Actions, GHCR image publication, AWS CodePipeline deployment, and optional monitoring, caching and distributed tracing.
+
+This is a decision-support prototype, not a complete production WMS. See the [submission status](docs/submission.md) for measured results and remaining limitations.
 
 ## Project Structure
 
@@ -68,8 +76,9 @@ The receiving flow supports registration, editing of pending batches, ranked rec
 | Full Docker Compose with dev override | 5173 | 8080 | 5433 |
 | Isolated local demo (Maven/Vite) | 5173 | 8081 | 5434 |
 | Normal local development | 5173 | 8080 | 5433 |
+| Isolated defense demo (Maven/Vite) | 5174 | 8082 | 5435 |
 
-Use one frontend at a time. Stop the Compose frontend before starting Vite. For normal local development, also stop the Compose backend before starting Maven on port 8080. The isolated demo backend uses port 8081 and a separate database volume.
+Use one application frontend at a time on port 5173. Stop the Compose frontend before starting development Vite. Playwright starts its own temporary server on port 4175 and never reuses the development frontend. For normal local development, also stop the Compose backend before starting Maven on port 8080. The isolated demo backend uses port 8081 and a separate database volume.
 
 ## Run with Docker Compose
 
@@ -152,7 +161,7 @@ docker compose -p warehouse-init-test -f docker-compose.init-test.yml up -d
 docker compose -p warehouse-init-test -f docker-compose.init-test.yml ps
 ```
 
-Wait for healthy status. The initialization script creates database roles on an empty volume only. Flyway applies V1–V6 when the backend starts. Existing volumes are not reinitialized.
+Wait for healthy status. The initialization script creates database roles on an empty volume only. Flyway applies V1–V9 when the backend starts. Existing volumes are not reinitialized.
 
 ### 3. Start the backend (terminal A, repository root)
 
@@ -170,7 +179,7 @@ Set-Location backend
 mvn spring-boot:run
 ```
 
-Wait for Flyway V6 or V7 and Tomcat on 8081. Keep this terminal running. Use the default database name in `.env.example` for these commands.
+Wait for Flyway to reach V9 and Tomcat on 8081. Keep this terminal running. Use the default database name in `.env.example` for these commands.
 
 ### 4. Load demo data (terminal B, repository root)
 
@@ -195,7 +204,7 @@ Open http://localhost:5173. The following accounts are for local testing.
 | --- | --- | --- |
 | `demo_operator` | Operator | Created by the demo data loader. Use it to receive batches. |
 | `demo_manager` | Manager | Created by the demo data loader. Use it to view locations and movement history. |
-| `demo_planner` | Planner | Created by the demo data loader. Use it to run classification and view locations. |
+| `demo_planner` | Planner | Created by the demo data loader. Use it to manage products, run classification and view locations. |
 
 Demo accounts are available only in the database seeded by the loader. Existing development accounts are not required for a fresh installation.
 
@@ -217,7 +226,15 @@ For Vite `ECONNREFUSED` / HTTP 500, check `Test-NetConnection localhost -Port 80
 
 From `frontend/`: `npm run lint`, `npm run format:check`, `npm run build`, `npm run test`. To apply formatting use `npm run format`. From `backend/`: `mvn clean verify`.
 
-Backend verification on 16 December 2026 passed 327 tests without skips and reached 86.37% line coverage. The PostgreSQL concurrency test passed. This result covers the backend. The frontend and deployment were not re-tested for this package.
+Latest post-polish verification (24–25 December 2026, application revision `992fe813e854317d9a45f60483477c39ce58d420` on main): local Maven verification passed (391 tests, zero failures, errors or skips; BUILD SUCCESS; 6 min 50 s). Local JaCoCo aggregate: 92.07% line, 81.57% branch coverage; Maven line gate 80%. Vitest: 115/115 in 18 files; Playwright: 26/26; ESLint: zero errors and three existing warnings; production build succeeded. GitHub Actions succeeded (3 min 12 s, six artifacts), and AWS CodePipeline Source and Deploy stages succeeded for the same application SHA. Manual sorting and compatibility autocomplete checks passed. See the [post-polish release evidence](docs/testing/evidence/ui-polish/README.md).
+
+The earlier 24 December run at 3ed9ab23c0b454b9cfce4c50f3b0754f602eb875 remains documented in the [original release evidence](docs/testing/evidence/final-release/README.md) (382 backend tests, 91.95% line coverage, 82 Vitest tests and CI #55). These historical figures do not describe the later application revision. Local Playwright uses port 4175 independently of the development server.
+
+For step-by-step operation of product search, classification help and warehouse structure forms, see [user flows](docs/architecture/user-flows.md).
+
+### Defense demonstration
+
+Use the isolated [defense setup](database/DEFENSE-DEMO.md) rather than modifying the main database. It uses its own Compose project/database, backend 8082 and frontend 5174.
 
 ## Getting Started and Documentation
 
@@ -231,6 +248,10 @@ Backend verification on 16 December 2026 passed 327 tests without skips and reac
 - [Database](docs/database/database.md)
 - [Performance results and limitations](docs/testing/recommendation-performance.md)
 - [Validation evidence](docs/api/validation-results.md)
+- [CI/CD and EC2](docs/deployment/github-actions-ec2.md)
+- [Security architecture](docs/security.md)
+- [Final release evidence](docs/testing/evidence/final-release/README.md)
+- [Documentation review and current submission status](docs/submission.md)
 
 Run `mvn clean verify` from `backend/` to execute the backend checks and JaCoCo gate.
 

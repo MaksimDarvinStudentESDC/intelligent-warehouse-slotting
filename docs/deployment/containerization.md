@@ -97,3 +97,7 @@ Historical baseline from before digest pinning, measured on 2 December 2026 usin
 | Cold start to healthy | 66.94 s | All three containers recreated using built images and the existing PostgreSQL volume. |
 
 `docker compose ps` reported all three services as healthy after the measured start. The PostgreSQL size difference is based on Docker image inspection. The database image embeds the initialization script. Run the measurement script again to report sizes and timings for the pinned images.
+
+## CI/CD and monitoring follow-up
+
+The [release workflow](github-actions-ec2.md) publishes the three application images by commit SHA; CI reuses the tested backend JAR via the ci-runtime target. The optional [monitoring stack](../../monitoring/README.md) adds metrics, logs, alerts and Tempo tracing. Keep observability endpoints private. Earlier image size/startup measurements remain dated observations, not results measured on the 24 December release.

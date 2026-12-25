@@ -66,7 +66,7 @@ Swagger UI (`/swagger-ui.html`, `/swagger-ui/**`), `/v3/api-docs/**` and `/opena
 | `/violations` Constraint violations | Deny | Deny | Allow | Deny | Deny | Report filters and history |
 | `/movements` Movement history | Allow | Allow | Allow | Deny | Deny | Implemented |
 | `/import` Data import | Deny | Allow | Deny | Deny | Deny | CSV upload and progress |
-| `/products` Catalog | Deny | Allow | Deny | Deny | Deny | Create, edit and archive products |
+| `/products` Catalog | Deny | Allow | Deny | Deny | Deny | Create, edit and archive products; search warehouse-specific compatibility groups |
 | `/classification` ABC/XYZ | Deny | Allow | Deny | Deny | Deny | Classification and results |
 | `/compare` Compare strategies | Deny | Allow | Allow | Allow | Deny | Experiment creation for Planner and Manager. Results for all three allowed roles |
 
@@ -82,7 +82,7 @@ The import type is one of `products`, `zones`, `locations`, `compat_groups`, `co
 
 ## Verification and change procedure
 
-The manual RBAC matrix covered five roles across nine protected/unknown endpoint cases (45 checks). Automated MockMvc tests reproduce these combinations and check unauthorized requests, inactive/missing accounts and login behavior. Allowed POST cases use malformed JSON and expect 400 to demonstrate passage through authorization without modifying data; they do not demonstrate successful business writes. The JWT role claim in the matrix tests intentionally differs from some database roles to verify that the database role is authoritative. Playwright covers login/logout, denied receiving access for Manager and Bearer/401 behavior with mocked API responses.
+The manual RBAC matrix covered five roles across nine protected/unknown endpoint cases (45 checks). Automated MockMvc tests reproduce these combinations and check unauthorized requests, inactive/missing accounts and login behavior. Allowed POST cases use malformed JSON and expect 400 to demonstrate passage through authorization without modifying data; they do not demonstrate successful business writes. The JWT role claim in the matrix tests intentionally differs from some database roles to verify that the database role is authoritative. Playwright covers login/logout, denied receiving access for Manager and Bearer/401 behavior with mocked API responses. The post-polish authorization matrix includes the read-only compatibility-group lookup: Planner is allowed, other roles are denied, and anonymous access is rejected. PostgreSQL coverage also exercises warehouse isolation and an unknown warehouse. See [post-polish verification](testing/evidence/ui-polish/README.md).
 
 For every new endpoint, define permitted roles explicitly, add the method/path matcher before the deny-all rule, update both OpenAPI copies and this matrix, and add positive and negative authorization tests. Update frontend permissions only when a corresponding route is introduced or changed. Do not grant broad wildcard access merely to make tests pass.
 

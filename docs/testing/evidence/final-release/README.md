@@ -1,4 +1,6 @@
-# Final Release Candidate — verification summary
+# Earlier Release Candidate — verification summary
+
+> **Later application changes:** see [post-polish release evidence](../ui-polish/README.md) for the 24 December follow-up. Every result and artifact below retains its original source revision.
 
 **Source revision:** 3ed9ab23c0b454b9cfce4c50f3b0754f602eb875
 
@@ -77,7 +79,7 @@ The author supplied the workflow conditions showing publication and deployment f
 - [NFR2](../nfr2/README.md): historical runtime/progress observation plus release regression support.
 - [NFR3](../nfr3/README.md): final Gitleaks reviewed findings, security test subsets and scope.
 - [NFR9](../performance/nfr9/README.md): restored historical raw performance evidence; Partial, not measured on this release.
-- SI3 remains unmeasured unless separately conducted. Accessible automated browser scenarios are not a comprehension study.
+- At release regression time, SI3 was not measured by the browser tests. A separate [SI3 human assessment](../SI3-session.md) was subsequently conducted on 24 December: 2/2 general users met the threshold, 9/10 unassisted correct answers; exact study runtime SHA not captured.
 - A release-specific forced rollback, live Swagger verification, complete defect retests, final submission archive and any outstanding acceptance checks remain separate. The successful pipeline is not a forced-rollback test.
 - The full source SHA, CI run reference, and original evidence scope must be preserved if documentation commits subsequently change HEAD.
 

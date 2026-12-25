@@ -38,6 +38,17 @@ Alternatively, use Swagger to obtain the tokens and set `PLANNER_TOKEN` and `OPE
 
 All examples below use Bash-style `curl` commands. Windows PowerShell users can execute them in Git Bash or adapt the commands to `Invoke-RestMethod`.
 
+## Optional step — Find an existing compatibility group
+
+With a Planner token, query the groups for the warehouse in which the new product will be created:
+
+```bash
+curl -fsS -H "Authorization: Bearer $PLANNER_TOKEN" \
+  'http://localhost:8080/api/warehouses/1/compatibility-groups'
+```
+
+The example uses warehouse ID 1; substitute the actual warehouse ID and matching backend port. The response is a list of objects containing `id`, `code` and `name`, ordered by code (then ID). The list may be empty; unknown warehouses return 404. Only Planner can access the lookup. To assign a group, include the returned ID in the product request's `compatibilityGroupId`; to leave it unassigned, omit the field or send null. Do not copy IDs from another warehouse. Product write validation and group-conflict logic are unchanged.
+
 ## Step 1 — Create a product
 
 **Request**
@@ -349,7 +360,7 @@ proxies or errors outside the backend handlers can return another response forma
 
 - [Getting Started and endpoint overview](./README.md)
 - [OpenAPI contract](./openapi.yaml)
-- [Manual validation report](../testing/evidence/api-validation-history.md)
+- [Manual validation report](./validation-results.md)
 
 **Note:** Example IDs and historical test responses are evidence from the validation dataset, not guaranteed outputs in a new database. Use the IDs and locations returned by your own API calls.
 
@@ -364,3 +375,7 @@ See [ranking algorithms](../architecture/recommendation-engine.md).
 ### Capacity and receiving UI (Stage 5)
 
 All three strategies return `freeVolumeDm3`, `freeWeightKg`, `remainingVolumeDm3`, and `remainingWeightKg` per ranked item. For a batch of 60 dm³ and 30 kg, a location with 120 dm³ and 75 kg free has projected remaining capacity of 60 dm³ and 45 kg. Ranking does not reserve capacity. Confirm using `locationVersion`; refresh after a recoverable conflict. The UI explicitly requests `weighted_score` by default, but API callers omitting strategy still receive B1. Historical examples above may omit fields added later.
+
+## Current execution notes — December 2026
+
+Earlier examples demonstrate response shape using historical fixture IDs, not guaranteed IDs in a new database. Use the selected [launch mode](../../README.md#choose-a-launch-mode), obtain real IDs from the current product/warehouse and registration responses, explicitly pass strategy=weighted_score for W1, and confirm using the returned locationVersion. Selecting an alternative requires a nonblank override reason. See [current API reference](README.md) and [recommendation engine](../architecture/recommendation-engine.md).

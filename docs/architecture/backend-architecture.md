@@ -40,9 +40,9 @@ flowchart TD
 
 The read-only service selects a strategy by key, creates an EvaluationContext from the injected Clock, validates expiry and passes the shared feasible candidates to the strategy. The calculator is independent of persistence. See [recommendation engine](recommendation-engine.md).
 
-## Candidate selection and ranking
+## Stage 7 recommendation updates
 
-RecommendationService resolves omitted topN from StrategyConfigRepository and delegates to the common bulk feasibility filter. The location repository prefilters physical candidates and CompatibilityConflictRepository retrieves conflicting location IDs in one query for grouped products; ungrouped products skip it. The shared evaluator is reused by individual checks and placement. Ranking strategies are registered through constructor injection. They use a bounded, stable TopNSelector rather than fully sorting every candidate; weighted score computes distance bounds over the complete feasible set. Read-only transactions do not freeze classification or configuration across experiments. Potential lazy zone loads and database/Java validation differences are deferred.
+RecommendationService resolves omitted topN from StrategyConfigRepository and delegates to the common bulk feasibility filter. CompatibilityConflictRepository retrieves conflicting location IDs in one query for grouped products; ungrouped products skip it. The shared evaluator is reused by individual checks and placement. Ranking strategies are registered through constructor injection. Read-only transactions do not freeze classification or configuration across experiments. Potential lazy zone loads and database/Java validation differences are deferred.
 
 
 ## Configuration caching
@@ -52,3 +52,11 @@ The active immutable weighted-score configuration is cached using Spring Cache a
 ## Distributed tracing
 
 HTTP traces, selected service/repository spans and CSV worker context propagation integrate with the existing observability stack through OpenTelemetry OTLP and Tempo. See [distributed tracing](distributed-tracing.md) for boundaries, privacy controls, configuration and verification.
+
+## Other application modules
+
+The same Spring Boot deployment also hosts the asynchronous CSV import pipeline, ABC/XYZ and demand forecasting, strategy experiment simulation and comparison, product and warehouse structure management, account administration and violation/history queries. These are cohesive application modules rather than independently deployable microservices. TopNSelector bounds ranking selection; [recommendation details](recommendation-engine.md). See the [release verification](../testing/evidence/final-release/README.md).
+
+## Compatibility-group catalogue lookup
+
+`CatalogController` exposes a read-only `GET /api/warehouses/{warehouseId}/compatibility-groups` for Planner accounts. `CatalogService.compatibilityGroups` checks the warehouse exists, delegates to `CompatibilityGroupRepository.findByWarehouseIdOrderByCodeAscIdAsc` and maps only ID, code and name into `CompatibilityGroupResponse`. An unknown warehouse yields 404; an existing warehouse with no groups yields an empty array. Product create/update still resolve a selected group by ID and warehouse and reject a foreign/unknown group. No migration, placement constraint, score formula or strategy was changed. The new read endpoint does not permit editing groups or conflicts. See [API guide](../api/README.md) and [RBAC](../rbac.md).

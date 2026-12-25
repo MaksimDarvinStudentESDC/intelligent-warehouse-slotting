@@ -119,3 +119,7 @@ The test uses an isolated PostgreSQL schema, a real Spring Boot server and a ran
 - Spring Boot 3.5 tracing: https://docs.spring.io/spring-boot/3.5/reference/actuator/tracing.html
 - Grafana Tempo data source and trace-to-logs: https://grafana.com/docs/grafana/latest/datasources/tempo/configure-tempo-data-source/configure-trace-to-logs/
 - Tempo 2.9.0 release: https://github.com/grafana/tempo/releases/tag/v2.9.0
+
+## Subsequent author verification
+
+The author reported completing placement tracing, async-import tracing and Tempo-to-Loki correlation checks in the development environment. The original automated and static evidence remains in the [tracing evidence report](../testing/evidence/distributed-tracing/README.md); no newly captured trace export or production trace verification is claimed here.

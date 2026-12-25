@@ -11,4 +11,4 @@ Set the optional horizon on Receive batch to enable forecasting in live Weighted
 
 The share is rounded to six decimal places and the classification contribution still uses its existing weight. The recommendation explanation indicates when the forecast influences the factor. The historical ABC/XYZ classes remain visible as calculated. An omitted horizon, sparse recent demand, or an evaluation date outside the forecast window uses the original ABC/XYZ score. The baseline strategies and experiment simulation retain their original ranking and comparison protocol.
 
-Forecasts are computed on demand. The backend uses the existing outbound history and classification tables. A database on Flyway V6 can run this update directly. If Flyway already applied the earlier V7, keep its original SQL file with the same checksum. This code also runs against that schema.
+Forecasts are computed on demand. The backend uses the existing outbound history and classification tables. The forecast itself adds no schema migration. The current application expects the checked-in Flyway V1–V9 migration chain. Never edit or replace an applied migration to force compatibility.

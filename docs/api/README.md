@@ -76,7 +76,7 @@ The REST API is documented using OpenAPI 3.0.3.
 | Swagger UI | http://localhost:8080/swagger-ui.html |
 | OpenAPI specification | http://localhost:8080/openapi.yaml |
 
-Swagger UI allows developers to inspect endpoints, request parameters and response models, and execute requests. The repository specification is [openapi.yaml](./openapi.yaml). It has 31 paths and 34 documented operations; the classpath copy must remain byte-identical. The contract version is 0.1.0; the implemented URL prefix is /api, not /api/v1. Use the direct API port matching the selected launch mode.
+Swagger UI allows developers to inspect endpoints, request parameters and response models, and execute requests. The repository specification is [openapi.yaml](./openapi.yaml). It has 32 paths and 35 documented operations; the classpath copy must remain byte-identical. The contract version is 0.1.0; the implemented URL prefix is /api, not /api/v1. Use the direct API port matching the selected launch mode.
 
 ## 10. Execute Your First API Request
 
@@ -161,7 +161,7 @@ Actual identifiers and values depend on database contents. A successful response
 | GET | `/api/imports/{type}/{id}` | Read import progress and row errors |
 | GET | `/api/warehouses/{warehouseId}/violations` | List recorded hard-constraint rejections |
 
-Login is public. All other listed operations require a Bearer token. Product creation, editing, archiving and classification require planner; batch creation, constraint checks and recommendations require operator; warehouse lists allow operator, planner and manager. All five roles can access `/api/auth/me`. Unspecified endpoints are denied (except explicitly public documentation resources).
+Login is public. All other listed operations require a Bearer token. Product creation, editing, archiving, compatibility-group lookup and classification require Planner; batch creation, constraint checks and recommendations require Operator. Warehouse batch/location lists allow Operator, Planner and Manager. All five roles can access `/api/auth/me`. Unspecified endpoints are denied (except explicitly public documentation resources).
 
 Account administration requires the Admin role. Create accounts with a password of at least eight characters
 and at most 72 UTF-8 bytes. Responses contain account details and active status without password fields.

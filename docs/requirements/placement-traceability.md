@@ -15,3 +15,7 @@ Source: BA_Maksim_Darvin.pdf, Appendix A (US1.5, US5.3) and non-functional requi
 ## NFR7 verification
 
 [PlacementConcurrencyPostgresTest](../testing/evidence/p0-backend/README.md) verified the final occupancy, one successful placement and one movement. A second attempt with the updated version failed both capacity checks. A forced mid-transaction failure would separately test rollback of partial writes.
+
+## Release follow-up — 24 December 2026
+
+The [release regression](../testing/evidence/final-release/README.md) records 382 backend tests and the author-confirmed deployment. The real PostgreSQL concurrency finding above stands. No separate forced mid-transaction failure result is asserted by this update.

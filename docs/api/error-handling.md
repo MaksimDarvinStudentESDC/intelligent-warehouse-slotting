@@ -47,7 +47,7 @@ Example (illustrative, not a captured request):
 | `fieldErrors` | Field names and safe messages when available; otherwise an empty array |
 | `requestId` | Server-generated UUID for this error occurrence; included in unexpected-error logs |
 
-The `requestId` is not a distributed trace ID and does not implement distributed tracing.
+The `requestId` is not a distributed trace ID. The separate [tracing layer](../architecture/distributed-tracing.md) supplies trace and span identifiers.
 
 ## Status and code mapping
 
@@ -140,5 +140,7 @@ properties match the response records.
 See the [API error handling verification evidence](../testing/evidence/api-error-handling/README.md),
 [API contract](openapi.yaml), [Getting Started](README.md) and
 [Integration Tutorial](integration-tutorial.md). The historical
-[API Validation Results](../testing/evidence/api-validation-history.md) describe their original test run;
+[API Validation Results](validation-results.md) describe their original test run;
 they are not evidence of this updated error contract.
+
+See also [distributed tracing](../architecture/distributed-tracing.md): the request ID and trace ID are separate identifiers; request correlation does not itself constitute trace context. The [release verification](../testing/evidence/final-release/README.md) records the later full Maven regression.
