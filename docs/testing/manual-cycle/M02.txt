@@ -1,0 +1,138 @@
+Test ID: M02
+Test name: Batch Registration and Editing
+Date: 2026-12-26
+Branch: main (last reported)
+Last reported base commit: e91ab3609be0204f15b05d41ec22d2d95a68e2b1
+Exact test commit SHA: pending author confirmation
+Environment: Local defense environment (frontend: localhost:5174, backend: localhost:8082)
+Role: Operator
+Related defect: DEF-004
+Batch ID: 49
+Batch code: QA-M02-20261226-01
+
+Evidence: Actual DevTools status screenshots and supplied JSON responses.
+POST and PUT payloads were transcribed from the supplied DevTools screenshots.
+Authentication secrets and request headers are omitted.
+
+Request 1: Batch registration
+POST http://localhost:5174/api/batches
+HTTP status: 201 Created
+Request payload:
+{"productId":1,"batchCode":"QA-M02-20261226-01","quantity":1,"receivingDate":"2026-12-26","expiryDate":"2027-03-26"}
+Response:
+{"id":49,"batchCode":"QA-M02-20261226-01","quantity":1,"volumeDm3":3.000,"weightKg":1.500,"receivingDate":"2026-12-26","expiryDate":"2027-03-26","status":"AWAITING_PUTAWAY","productName":"Rolled Oats - 1.25 kg Bag","productSku":"DEMO-AX","productId":1,"warehouseId":1}
+
+Request 2: Initial recommendations (quantity 1)
+GET http://localhost:5174/api/recommendations/batches/49?strategy=weighted_score
+HTTP status: 200 OK
+Response:
+{
+  "batchId":49,
+  "strategy":"weighted_score",
+  "feasibleCount":36,
+  "recommendations":[
+    {
+      "rank":1,"locationId":1,"locationCode":"ST-01","distanceMeters":5.00,
+      "explanation":"Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+      "scoreBreakdown":{"distance":1.0,"classification":0.5,"expiry":0.5,"utilization":0.046875,"distanceContribution":0.5,"classificationContribution":0.1,"expiryContribution":0.075,"utilizationContribution":0.007031249999999999,"total":0.68203125,"classificationMissing":true,"expiryUnknown":false},
+      "locationVersion":1,"freeVolumeDm3":64.000,"freeWeightKg":42.000,"remainingVolumeDm3":61.000,"remainingWeightKg":40.500
+    },
+    {
+      "rank":2,"locationId":13,"locationCode":"DF-01","distanceMeters":5.00,
+      "explanation":"Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+      "scoreBreakdown":{"distance":1.0,"classification":0.5,"expiry":0.5,"utilization":0.03,"distanceContribution":0.5,"classificationContribution":0.1,"expiryContribution":0.075,"utilizationContribution":0.0045,"total":0.6794999999999999,"classificationMissing":true,"expiryUnknown":false},
+      "locationVersion":0,"freeVolumeDm3":100.000,"freeWeightKg":75.000,"remainingVolumeDm3":97.000,"remainingWeightKg":73.500
+    },
+    {
+      "rank":3,"locationId":2,"locationCode":"ST-02","distanceMeters":7.00,
+      "explanation":"Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+      "scoreBreakdown":{"distance":0.9743589743589743,"classification":0.5,"expiry":0.5,"utilization":0.025,"distanceContribution":0.48717948717948717,"classificationContribution":0.1,"expiryContribution":0.075,"utilizationContribution":0.00375,"total":0.6659294871794872,"classificationMissing":true,"expiryUnknown":false},
+      "locationVersion":0,"freeVolumeDm3":120.000,"freeWeightKg":75.000,"remainingVolumeDm3":117.000,"remainingWeightKg":73.500
+    },
+    {
+      "rank":4,"locationId":15,"locationCode":"DF-03","distanceMeters":9.00,
+      "explanation":"Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+      "scoreBreakdown":{"distance":0.9487179487179487,"classification":0.5,"expiry":0.5,"utilization":0.033662477558348294,"distanceContribution":0.47435897435897434,"classificationContribution":0.1,"expiryContribution":0.075,"utilizationContribution":0.005049371633752244,"total":0.6544083459927266,"classificationMissing":true,"expiryUnknown":false},
+      "locationVersion":1,"freeVolumeDm3":89.120,"freeWeightKg":78.200,"remainingVolumeDm3":86.120,"remainingWeightKg":76.700
+    },
+    {
+      "rank":5,"locationId":16,"locationCode":"DF-04","distanceMeters":11.00,
+      "explanation":"Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+      "scoreBreakdown":{"distance":0.9230769230769231,"classification":0.5,"expiry":0.5,"utilization":0.02112676056338028,"distanceContribution":0.46153846153846156,"classificationContribution":0.1,"expiryContribution":0.075,"utilizationContribution":0.003169014084507042,"total":0.6397074756229686,"classificationMissing":true,"expiryUnknown":false},
+      "locationVersion":1,"freeVolumeDm3":142.000,"freeWeightKg":118.200,"remainingVolumeDm3":139.000,"remainingWeightKg":116.700
+    }
+  ]
+}
+
+Request 3: Batch editing
+PUT http://localhost:5174/api/batches/49
+HTTP status: 200 OK
+Request payload:
+{"productId":1,"batchCode":"QA-M02-20261226-01","quantity":2,"receivingDate":"2026-12-26","expiryDate":"2027-03-26"}
+Response:
+{"id":49,"batchCode":"QA-M02-20261226-01","quantity":2,"volumeDm3":6.000,"weightKg":3.000,"receivingDate":"2026-12-26","expiryDate":"2027-03-26","status":"AWAITING_PUTAWAY","productName":"Rolled Oats - 1.25 kg Bag","productSku":"DEMO-AX","productId":1,"warehouseId":1}
+
+Request 4: Recalculated recommendations (quantity 2)
+GET http://localhost:5174/api/recommendations/batches/49?strategy=weighted_score
+HTTP status: 200 OK
+Response:
+{
+  "batchId":49,
+  "strategy":"weighted_score",
+  "feasibleCount":36,
+  "recommendations":[
+    {
+      "rank":1,"locationId":1,"locationCode":"ST-01","distanceMeters":5.00,
+      "explanation":"Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+      "scoreBreakdown":{"distance":1.0,"classification":0.5,"expiry":0.5,"utilization":0.09375,"distanceContribution":0.5,"classificationContribution":0.1,"expiryContribution":0.075,"utilizationContribution":0.014062499999999999,"total":0.6890624999999999,"classificationMissing":true,"expiryUnknown":false},
+      "locationVersion":1,"freeVolumeDm3":64.000,"freeWeightKg":42.000,"remainingVolumeDm3":58.000,"remainingWeightKg":39.000
+    },
+    {
+      "rank":2,"locationId":13,"locationCode":"DF-01","distanceMeters":5.00,
+      "explanation":"Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+      "scoreBreakdown":{"distance":1.0,"classification":0.5,"expiry":0.5,"utilization":0.06,"distanceContribution":0.5,"classificationContribution":0.1,"expiryContribution":0.075,"utilizationContribution":0.009,"total":0.6839999999999999,"classificationMissing":true,"expiryUnknown":false},
+      "locationVersion":0,"freeVolumeDm3":100.000,"freeWeightKg":75.000,"remainingVolumeDm3":94.000,"remainingWeightKg":72.000
+    },
+    {
+      "rank":3,"locationId":2,"locationCode":"ST-02","distanceMeters":7.00,
+      "explanation":"Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+      "scoreBreakdown":{"distance":0.9743589743589743,"classification":0.5,"expiry":0.5,"utilization":0.05,"distanceContribution":0.48717948717948717,"classificationContribution":0.1,"expiryContribution":0.075,"utilizationContribution":0.0075,"total":0.6696794871794871,"classificationMissing":true,"expiryUnknown":false},
+      "locationVersion":0,"freeVolumeDm3":120.000,"freeWeightKg":75.000,"remainingVolumeDm3":114.000,"remainingWeightKg":72.000
+    },
+    {
+      "rank":4,"locationId":15,"locationCode":"DF-03","distanceMeters":9.00,
+      "explanation":"Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+      "scoreBreakdown":{"distance":0.9487179487179487,"classification":0.5,"expiry":0.5,"utilization":0.06732495511669659,"distanceContribution":0.47435897435897434,"classificationContribution":0.1,"expiryContribution":0.075,"utilizationContribution":0.010098743267504488,"total":0.6594577176264788,"classificationMissing":true,"expiryUnknown":false},
+      "locationVersion":1,"freeVolumeDm3":89.120,"freeWeightKg":78.200,"remainingVolumeDm3":83.120,"remainingWeightKg":75.200
+    },
+    {
+      "rank":5,"locationId":16,"locationCode":"DF-04","distanceMeters":11.00,
+      "explanation":"Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+      "scoreBreakdown":{"distance":0.9230769230769231,"classification":0.5,"expiry":0.5,"utilization":0.04225352112676056,"distanceContribution":0.46153846153846156,"classificationContribution":0.1,"expiryContribution":0.075,"utilizationContribution":0.006338028169014084,"total":0.6428764897074756,"classificationMissing":true,"expiryUnknown":false},
+      "locationVersion":1,"freeVolumeDm3":142.000,"freeWeightKg":118.200,"remainingVolumeDm3":136.000,"remainingWeightKg":115.200
+    }
+  ]
+}
+
+Additional request:
+GET http://localhost:5174/api/warehouses/1/batches
+HTTP status: 200 OK
+Full batch list not supplied; status is evidenced by the screenshot.
+
+Verified results:
+- Registration and editing returned the expected HTTP statuses.
+- Batch ID 49, product ID 1, code, dates and AWAITING_PUTAWAY status unchanged.
+- Quantity 1 -> 2; total volume 3 -> 6 dm3; total weight 1.5 -> 3 kg.
+- Each returned recommendation now subtracts 6 dm3 and 3 kg from free capacity (instead of 3 dm3 and 1.5 kg).
+- Both recommendation responses report 36 feasible locations and return five candidates in descending score order.
+- ST-01 remains first; total score 0.68203125 -> 0.6890624999999999.
+- The UI screenshot shows the edited batch with quantity 2.
+- Missing classification is explicitly indicated; a neutral classification score of 0.5 is used.
+
+Pending manual confirmation:
+- Previous location selection cleared after editing.
+- Edited batch retained in Awaiting putaway after page reload.
+- No duplicate batch in the queue.
+- Exact test commit SHA.
+
+Result: PASS for captured API checks. Full M02 sign-off pending the listed confirmations.
