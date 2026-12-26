@@ -1,7 +1,0 @@
-sku,name,length_mm,width_mm,height_mm,unit_weight_kg,outbound_flow,compat_group_code,shelf_life_days
-IMP-PET-DOG-2K,Chicken Dry Dog Food - 2 kg Bag,320,220,95,2.060,picking,IMP-PET,365
-IMP-PET-CAT-1K,Salmon Dry Cat Food - 1 kg Bag,250,175,75,1.035,picking,IMP-PET,365
-IMP-PET-TREAT-150,Chicken Training Bites - 150 g Pouch,155,105,45,0.175,picking,IMP-PET,270
-IMP-HOME-LINEN-100,Fresh Linen Room Diffuser - 100 ml,195,70,65,0.290,shipping,IMP-HOME,
-IMP-HOME-CITRUS-200,Citrus Room Spray - 200 ml,190,57,57,0.240,shipping,IMP-HOME,
-IMP-HOME-CEDAR-180,Cedar Soy Candle - 180 g Jar,95,80,80,0.375,shipping,IMP-HOME,
