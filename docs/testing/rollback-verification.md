@@ -35,3 +35,9 @@ Then run `mvn clean verify` for the final candidate and retain the CI run URL, f
 ## P1.9 restoration — 26 December 2026
 
 The author reported that the rollback test and this document were absent from main at `e91ab3609be0204f15b05d41ec22d2d95a68e2b1`. This package restores the existing test design, not an observed passing execution. The known concurrency results and the 25 December regression are not proof of this particular rollback scenario. Compile and execute on Java 25 with isolated PostgreSQL; retain the exact test report and verified revision before changing its status. This is transaction rollback, not deployment rollback or database backup recovery.
+
+
+## P1.9.5 final rollback result
+
+The 26 December 2026 final candidate `67ee81049b0112d24ecd00ac54596a377a3e0088` passed PlacementRollbackPostgresTest (1 test; zero failures, errors and skips). See the [final result and evidence](traceability/rollback-final-result.md). The earlier execution-pending statement is historical, not the current result.
+

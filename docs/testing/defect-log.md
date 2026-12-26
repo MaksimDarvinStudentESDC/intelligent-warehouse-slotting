@@ -92,3 +92,9 @@ Severity is assigned retrospectively by impact: Major = material functional/perf
 ## P1.9 restoration — 26 December 2026
 
 This register was recovered from the 18 December QA package after the author confirmed that the five missing QA files were not in main at `e91ab3609be0204f15b05d41ec22d2d95a68e2b1`. The original defect evidence, fixing commits and historical statuses are retained; this restoration is not a new retest. Record the full tested revision and actual evidence after candidate verification. The accompanying CSV retains the same five historical entries. No existing traceability or API evidence documents are replaced by this package.
+
+
+## P1.9.5 final-candidate retest addendum
+
+For the subsequent 26 December verification, see the [final-candidate defect retest addendum](traceability/defect-retest-status.md) ([CSV](traceability/defect-retest-status.csv)). This supersedes the earlier *retest pending* statements to the extent explicitly verified there; the original register and historical CSV remain intact.
+
