@@ -1,0 +1,236 @@
+Test ID: M04
+Test name: Top-N Boundary Validation
+Date: 2026-12-26
+Branch: main (last reported)
+Last reported base commit: e91ab3609be0204f15b05d41ec22d2d95a68e2b1
+Exact test commit SHA: pending author confirmation
+Environment: Local defense environment (backend http://localhost:8082)
+Role: Operator (demo_operator confirmed by GET /api/auth/me)
+Batch ID: 49
+Strategy: weighted_score
+Related retest: DEF-003 (current default and explicit Top-N limits)
+Test method: Swagger UI and authenticated PowerShell HTTP requests.
+Valid responses captured through Swagger; their HTTP statuses and counts independently confirmed by the authenticated PowerShell run. Swagger client-side validation blocked out-of-range values, so the two invalid requests were sent directly to the backend. The actual error JSON bodies were captured through HttpClient. No credentials or JWT are included.
+
+Summary (all five authenticated cases):
+Case       | topN    | Expected HTTP | Actual HTTP | Expected count | Actual count | Result
+M04.1      | 0       | 400           | 400         | n/a            | n/a          | PASS
+M04.2      | 1       | 200           | 200         | 1              | 1            | PASS
+M04.3      | 100     | 200           | 200         | 36             | 36           | PASS
+M04.4      | 101     | 400           | 400         | n/a            | n/a          | PASS
+M04.5      | omitted | 200           | 200         | 5              | 5            | PASS
+
+M04.1: Below lower boundary
+GET http://localhost:8082/api/recommendations/batches/49?strategy=weighted_score&topN=0
+HTTP status: 400 Bad Request
+Response:
+{"timestamp":"2026-12-26T15:45:43.0513671Z","status":400,"error":"Bad Request","path":"/api/recommendations/batches/49","message":"topN must be between 1 and 100","code":"INVALID_INPUT","fieldErrors":[],"requestId":"efcc7065-5ed2-42a1-91f1-e63853f9b41b"}
+Swagger validation: Value must be greater than or equal to 1.
+Result: PASS (UI and backend).
+
+M04.2: Lower boundary
+GET http://localhost:8082/api/recommendations/batches/49?strategy=weighted_score&topN=1
+HTTP status: 200 OK
+Response (supplied JSON, reformatted):
+{
+  "batchId": 49,
+  "strategy": "weighted_score",
+  "feasibleCount": 36,
+  "recommendations": [
+    {
+      "rank": 1,
+      "locationId": 1,
+      "locationCode": "ST-01",
+      "distanceMeters": 5,
+      "explanation": "Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+      "scoreBreakdown": {
+        "distance": 1,
+        "classification": 0.5,
+        "expiry": 0.5,
+        "utilization": 0.09375,
+        "distanceContribution": 0.5,
+        "classificationContribution": 0.1,
+        "expiryContribution": 0.075,
+        "utilizationContribution": 0.014062499999999999,
+        "total": 0.6890624999999999,
+        "classificationMissing": true,
+        "expiryUnknown": false
+      },
+      "locationVersion": 1,
+      "freeVolumeDm3": 64,
+      "freeWeightKg": 42,
+      "remainingVolumeDm3": 58,
+      "remainingWeightKg": 39
+    }
+  ]
+}
+Result: PASS.
+
+M04.3: Upper boundary
+GET http://localhost:8082/api/recommendations/batches/49?strategy=weighted_score&topN=100
+HTTP status: 200 OK
+Response: See M04-topN-100.json (complete supplied response file, copied without alteration).
+Response SHA-256: b81fec89741f4b2dd186493f4bafbbbca8ef5fb5b2eeb10434d257e15f807a2b
+Observed feasible count: 36
+Observed returned count: 36
+Observed distinct location IDs: 36
+Observed ranks: 1 through 36, consecutive
+Observed score order: descending
+All remaining capacities nonnegative; all 36 rows subtract 6 dm3 and 3 kg from free capacity.
+Result: PASS.
+
+M04.4: Above upper boundary
+GET http://localhost:8082/api/recommendations/batches/49?strategy=weighted_score&topN=101
+HTTP status: 400 Bad Request
+Response:
+{"timestamp":"2026-12-26T15:45:43.1029592Z","status":400,"error":"Bad Request","path":"/api/recommendations/batches/49","message":"topN must be between 1 and 100","code":"INVALID_INPUT","fieldErrors":[],"requestId":"4862bb15-25d3-4062-9a81-60b520eda39c"}
+Swagger validation: Value must be less than or equal to 100.
+Result: PASS (UI and backend).
+
+M04.5: Omitted topN
+GET http://localhost:8082/api/recommendations/batches/49?strategy=weighted_score
+HTTP status: 200 OK
+Response (supplied JSON, reformatted):
+{
+  "batchId": 49,
+  "strategy": "weighted_score",
+  "feasibleCount": 36,
+  "recommendations": [
+    {
+      "rank": 1,
+      "locationId": 1,
+      "locationCode": "ST-01",
+      "distanceMeters": 5,
+      "explanation": "Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+      "scoreBreakdown": {
+        "distance": 1,
+        "classification": 0.5,
+        "expiry": 0.5,
+        "utilization": 0.09375,
+        "distanceContribution": 0.5,
+        "classificationContribution": 0.1,
+        "expiryContribution": 0.075,
+        "utilizationContribution": 0.014062499999999999,
+        "total": 0.6890624999999999,
+        "classificationMissing": true,
+        "expiryUnknown": false
+      },
+      "locationVersion": 1,
+      "freeVolumeDm3": 64,
+      "freeWeightKg": 42,
+      "remainingVolumeDm3": 58,
+      "remainingWeightKg": 39
+    },
+    {
+      "rank": 2,
+      "locationId": 13,
+      "locationCode": "DF-01",
+      "distanceMeters": 5,
+      "explanation": "Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+      "scoreBreakdown": {
+        "distance": 1,
+        "classification": 0.5,
+        "expiry": 0.5,
+        "utilization": 0.06,
+        "distanceContribution": 0.5,
+        "classificationContribution": 0.1,
+        "expiryContribution": 0.075,
+        "utilizationContribution": 0.009,
+        "total": 0.6839999999999999,
+        "classificationMissing": true,
+        "expiryUnknown": false
+      },
+      "locationVersion": 0,
+      "freeVolumeDm3": 100,
+      "freeWeightKg": 75,
+      "remainingVolumeDm3": 94,
+      "remainingWeightKg": 72
+    },
+    {
+      "rank": 3,
+      "locationId": 2,
+      "locationCode": "ST-02",
+      "distanceMeters": 7,
+      "explanation": "Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+      "scoreBreakdown": {
+        "distance": 0.9743589743589743,
+        "classification": 0.5,
+        "expiry": 0.5,
+        "utilization": 0.05,
+        "distanceContribution": 0.48717948717948717,
+        "classificationContribution": 0.1,
+        "expiryContribution": 0.075,
+        "utilizationContribution": 0.0075,
+        "total": 0.6696794871794871,
+        "classificationMissing": true,
+        "expiryUnknown": false
+      },
+      "locationVersion": 0,
+      "freeVolumeDm3": 120,
+      "freeWeightKg": 75,
+      "remainingVolumeDm3": 114,
+      "remainingWeightKg": 72
+    },
+    {
+      "rank": 4,
+      "locationId": 15,
+      "locationCode": "DF-03",
+      "distanceMeters": 9,
+      "explanation": "Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+      "scoreBreakdown": {
+        "distance": 0.9487179487179487,
+        "classification": 0.5,
+        "expiry": 0.5,
+        "utilization": 0.06732495511669659,
+        "distanceContribution": 0.47435897435897434,
+        "classificationContribution": 0.1,
+        "expiryContribution": 0.075,
+        "utilizationContribution": 0.010098743267504488,
+        "total": 0.6594577176264788,
+        "classificationMissing": true,
+        "expiryUnknown": false
+      },
+      "locationVersion": 1,
+      "freeVolumeDm3": 89.12,
+      "freeWeightKg": 78.2,
+      "remainingVolumeDm3": 83.12,
+      "remainingWeightKg": 75.2
+    },
+    {
+      "rank": 5,
+      "locationId": 16,
+      "locationCode": "DF-04",
+      "distanceMeters": 11,
+      "explanation": "Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+      "scoreBreakdown": {
+        "distance": 0.9230769230769231,
+        "classification": 0.5,
+        "expiry": 0.5,
+        "utilization": 0.04225352112676056,
+        "distanceContribution": 0.46153846153846156,
+        "classificationContribution": 0.1,
+        "expiryContribution": 0.075,
+        "utilizationContribution": 0.006338028169014084,
+        "total": 0.6428764897074756,
+        "classificationMissing": true,
+        "expiryUnknown": false
+      },
+      "locationVersion": 1,
+      "freeVolumeDm3": 142,
+      "freeWeightKg": 118.2,
+      "remainingVolumeDm3": 136,
+      "remainingWeightKg": 115.2
+    }
+  ]
+}
+Result: PASS.
+
+Notes:
+- The supplied lower-bound and default response values match the corresponding prefix of the 36-item response.
+- All successful cases report feasibleCount=36. The recommendations array is limited independently of that count.
+- An additional unauthenticated PowerShell rerun returned HTTP 401 with code UNAUTHENTICATED. It is not counted in the boundary test results; the authenticated run was successful.
+- No live configuration change was made. This verifies the active default of five and explicit boundary behavior, not an altered configuration.
+- Successful requests were exercised against the current local backend. The Swagger screenshots demonstrate input validation; a screenshot of the Swagger-generated successful Request URL should be retained separately if required for the DEF-005 origin-specific retest.
+- Exact test commit SHA still awaits author confirmation.
+
+Result: PASS — 5/5 authenticated boundary cases; full response evidence retained.

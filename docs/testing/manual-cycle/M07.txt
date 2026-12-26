@@ -1,0 +1,69 @@
+Test ID: M07
+Test name: Duplicate Placement Prevention
+Date: 2026-12-26
+Branch: main (last reported)
+Last reported base commit: e91ab3609be0204f15b05d41ec22d2d95a68e2b1
+Exact test commit SHA: pending author confirmation
+Environment: Local defense environment (backend: localhost:8082; frontend: localhost:5174)
+Role: Operator
+Warehouse ID: 1
+Previously placed batch: 49, QA-M02-20261226-01
+Location: ST-01 (ID 1)
+Original movement ID: 28 (M05)
+
+Objective:
+Verify that a repeated placement attempt for an already placed batch is rejected and does not create an additional movement or increase occupied capacity.
+
+1. State before the attempted duplicate
+Location ST-01 (screenshot):
+Capacity: 100 dm3
+Occupied volume: 45 dm3
+Free volume: 55 dm3
+
+Movement history (screenshot):
+Warehouse 1; all products; all locations; page size 20; no date filters.
+Total movements: 29
+Latest movement: 29, batch 51, QA-M06-B-20261226, Putaway to ST-01.
+Original movement: 28, batch 49, QA-M02-20261226-01, Putaway to ST-01, performed by 1, 26.12.2026 18:01:38 local time.
+
+2. Repeated placement attempt
+POST /api/placements/confirm
+Tool: Swagger UI
+HTTP status: 409 Conflict
+Response (transcribed from the supplied Swagger screenshot):
+{
+  "timestamp": "2026-12-26T16:33:02.3035239Z",
+  "status": 409,
+  "error": "Conflict",
+  "path": "/api/placements/confirm",
+  "message": "BATCH_NOT_AWAITING_PUTAWAY",
+  "code": "CONFLICT",
+  "fieldErrors": [],
+  "requestId": "b7051f4d-217e-4c20-a7b4-7c91b0940fa9"
+}
+The exact submitted request payload was not attached. The test procedure targeted the already placed batch 49 and location 1. A byte-identical replay of the original M05 request cannot be independently established from the supplied screenshots. No authentication token is retained.
+
+3. State after the attempted duplicate
+Location ST-01 (screenshot):
+Capacity: 100 dm3
+Occupied volume: 45 dm3
+Free volume: 55 dm3
+
+Movement history (screenshot):
+Warehouse 1; all products; all locations; page size 20; no date filters.
+Total movements: 29
+Latest movement: 29 (unchanged).
+Original movement: 28 for batch 49 remains present; same batch code, destination ST-01, operator and placement time.
+
+4. Comparison
+Metric                       | Before | After | Change
+Occupied volume (dm3)        | 45     | 45    | 0
+Free volume (dm3)            | 55     | 55    | 0
+Capacity (dm3)               | 100    | 100   | 0
+Warehouse movement count     | 29     | 29    | 0
+Latest movement ID           | 29     | 29    | unchanged
+Original movement ID         | 28     | 28    | retained
+
+Result:
+PASS — the repeated placement attempt was rejected with HTTP 409 and BATCH_NOT_AWAITING_PUTAWAY. The observed location capacity and movement count did not change; the original successful placement record was retained.
+Evidence limitations: the exact submitted POST payload and full post-test batch state/occupied-weight JSON were not supplied. The supplied screenshots directly verify the server error body, occupied/free volume, and comparable before/after warehouse movement totals. Keep any local request capture or additional state response alongside this report. Exact test commit SHA linkage remains pending.

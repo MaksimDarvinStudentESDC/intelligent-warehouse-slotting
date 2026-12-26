@@ -1,0 +1,140 @@
+Test ID: M03
+Test name: Recommendation Strategies
+Date: 2026-12-26
+Branch: main (last reported)
+Last reported base commit: e91ab3609be0204f15b05d41ec22d2d95a68e2b1
+Exact test commit SHA: pending author confirmation
+Environment: Local defense environment (frontend: localhost:5174, backend: localhost:8082)
+Role: Operator
+Related defect: DEF-002 (receiving-distance ranking)
+Batch ID: 49
+Batch code: QA-M02-20261226-01
+Product SKU: DEMO-AX
+Quantity: 2; total volume: 6 dm3; total weight: 3 kg (as recorded in M02)
+Expiry date: 2027-03-26
+No placement performed during the comparison.
+Evidence: User-supplied DevTools HTTP status screenshots and complete response JSON (reformatted without changing values); B1 and B2 UI screenshots.
+
+Request 1: B1 — Nearest Feasible
+GET http://localhost:5174/api/recommendations/batches/49?strategy=nearest_feasible
+HTTP status: 200 OK
+Response:
+{
+  "batchId":49,
+  "strategy":"nearest_feasible",
+  "feasibleCount":36,
+  "recommendations":[
+    {"rank":1,"locationId":1,"locationCode":"ST-01","distanceMeters":10.00,
+     "explanation":"Passes hard constraints; nearest feasible location by distance from receiving (m)",
+     "scoreBreakdown":null,
+     "locationVersion":1,"freeVolumeDm3":64.000,"freeWeightKg":42.000,"remainingVolumeDm3":58.000,"remainingWeightKg":39.000},
+    {"rank":2,"locationId":2,"locationCode":"ST-02","distanceMeters":12.00,
+     "explanation":"Passes hard constraints; nearest feasible location by distance from receiving (m)",
+     "scoreBreakdown":null,
+     "locationVersion":0,"freeVolumeDm3":120.000,"freeWeightKg":75.000,"remainingVolumeDm3":114.000,"remainingWeightKg":72.000},
+    {"rank":3,"locationId":37,"locationCode":"DR-05","distanceMeters":13.00,
+     "explanation":"Passes hard constraints; nearest feasible location by distance from receiving (m)",
+     "scoreBreakdown":null,
+     "locationVersion":1,"freeVolumeDm3":182.022,"freeWeightKg":139.300,"remainingVolumeDm3":176.022,"remainingWeightKg":136.300},
+    {"rank":4,"locationId":38,"locationCode":"DR-06","distanceMeters":15.00,
+     "explanation":"Passes hard constraints; nearest feasible location by distance from receiving (m)",
+     "scoreBreakdown":null,
+     "locationVersion":1,"freeVolumeDm3":173.750,"freeWeightKg":161.600,"remainingVolumeDm3":167.750,"remainingWeightKg":158.600},
+    {"rank":5,"locationId":39,"locationCode":"DR-07","distanceMeters":17.00,
+     "explanation":"Passes hard constraints; nearest feasible location by distance from receiving (m)",
+     "scoreBreakdown":null,
+     "locationVersion":1,"freeVolumeDm3":284.789,"freeWeightKg":152.800,"remainingVolumeDm3":278.789,"remainingWeightKg":149.800}
+  ]
+}
+
+Request 2: B2 — Pick Frequency
+GET http://localhost:5174/api/recommendations/batches/49?strategy=pick_frequency
+HTTP status: 200 OK
+Response:
+{
+  "batchId":49,
+  "strategy":"pick_frequency",
+  "feasibleCount":36,
+  "recommendations":[
+    {"rank":1,"locationId":1,"locationCode":"ST-01","distanceMeters":5.00,
+     "explanation":"Passes hard constraints; pick frequency baseline; ABC classification missing; ranked by distance to picking (m)",
+     "scoreBreakdown":null,
+     "locationVersion":1,"freeVolumeDm3":64.000,"freeWeightKg":42.000,"remainingVolumeDm3":58.000,"remainingWeightKg":39.000},
+    {"rank":2,"locationId":13,"locationCode":"DF-01","distanceMeters":5.00,
+     "explanation":"Passes hard constraints; pick frequency baseline; ABC classification missing; ranked by distance to picking (m)",
+     "scoreBreakdown":null,
+     "locationVersion":0,"freeVolumeDm3":100.000,"freeWeightKg":75.000,"remainingVolumeDm3":94.000,"remainingWeightKg":72.000},
+    {"rank":3,"locationId":2,"locationCode":"ST-02","distanceMeters":7.00,
+     "explanation":"Passes hard constraints; pick frequency baseline; ABC classification missing; ranked by distance to picking (m)",
+     "scoreBreakdown":null,
+     "locationVersion":0,"freeVolumeDm3":120.000,"freeWeightKg":75.000,"remainingVolumeDm3":114.000,"remainingWeightKg":72.000},
+    {"rank":4,"locationId":15,"locationCode":"DF-03","distanceMeters":9.00,
+     "explanation":"Passes hard constraints; pick frequency baseline; ABC classification missing; ranked by distance to picking (m)",
+     "scoreBreakdown":null,
+     "locationVersion":1,"freeVolumeDm3":89.120,"freeWeightKg":78.200,"remainingVolumeDm3":83.120,"remainingWeightKg":75.200},
+    {"rank":5,"locationId":16,"locationCode":"DF-04","distanceMeters":11.00,
+     "explanation":"Passes hard constraints; pick frequency baseline; ABC classification missing; ranked by distance to picking (m)",
+     "scoreBreakdown":null,
+     "locationVersion":1,"freeVolumeDm3":142.000,"freeWeightKg":118.200,"remainingVolumeDm3":136.000,"remainingWeightKg":115.200}
+  ]
+}
+
+Request 3: W1 — Weighted Score
+GET http://localhost:5174/api/recommendations/batches/49?strategy=weighted_score
+HTTP status: 200 OK
+Response:
+{
+  "batchId":49,
+  "strategy":"weighted_score",
+  "feasibleCount":36,
+  "recommendations":[
+    {"rank":1,"locationId":1,"locationCode":"ST-01","distanceMeters":5.00,
+     "explanation":"Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+     "scoreBreakdown":{"distance":1.0,"classification":0.5,"expiry":0.5,"utilization":0.09375,"distanceContribution":0.5,"classificationContribution":0.1,"expiryContribution":0.075,"utilizationContribution":0.014062499999999999,"total":0.6890624999999999,"classificationMissing":true,"expiryUnknown":false},
+     "locationVersion":1,"freeVolumeDm3":64.000,"freeWeightKg":42.000,"remainingVolumeDm3":58.000,"remainingWeightKg":39.000},
+    {"rank":2,"locationId":13,"locationCode":"DF-01","distanceMeters":5.00,
+     "explanation":"Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+     "scoreBreakdown":{"distance":1.0,"classification":0.5,"expiry":0.5,"utilization":0.06,"distanceContribution":0.5,"classificationContribution":0.1,"expiryContribution":0.075,"utilizationContribution":0.009,"total":0.6839999999999999,"classificationMissing":true,"expiryUnknown":false},
+     "locationVersion":0,"freeVolumeDm3":100.000,"freeWeightKg":75.000,"remainingVolumeDm3":94.000,"remainingWeightKg":72.000},
+    {"rank":3,"locationId":2,"locationCode":"ST-02","distanceMeters":7.00,
+     "explanation":"Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+     "scoreBreakdown":{"distance":0.9743589743589743,"classification":0.5,"expiry":0.5,"utilization":0.05,"distanceContribution":0.48717948717948717,"classificationContribution":0.1,"expiryContribution":0.075,"utilizationContribution":0.0075,"total":0.6696794871794871,"classificationMissing":true,"expiryUnknown":false},
+     "locationVersion":0,"freeVolumeDm3":120.000,"freeWeightKg":75.000,"remainingVolumeDm3":114.000,"remainingWeightKg":72.000},
+    {"rank":4,"locationId":15,"locationCode":"DF-03","distanceMeters":9.00,
+     "explanation":"Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+     "scoreBreakdown":{"distance":0.9487179487179487,"classification":0.5,"expiry":0.5,"utilization":0.06732495511669659,"distanceContribution":0.47435897435897434,"classificationContribution":0.1,"expiryContribution":0.075,"utilizationContribution":0.010098743267504488,"total":0.6594577176264788,"classificationMissing":true,"expiryUnknown":false},
+     "locationVersion":1,"freeVolumeDm3":89.120,"freeWeightKg":78.200,"remainingVolumeDm3":83.120,"remainingWeightKg":75.200},
+    {"rank":5,"locationId":16,"locationCode":"DF-04","distanceMeters":11.00,
+     "explanation":"Passes hard constraints; weighted score uses distance, ABC/XYZ, expiry accessibility and volume fit; classification missing (neutral)",
+     "scoreBreakdown":{"distance":0.9230769230769231,"classification":0.5,"expiry":0.5,"utilization":0.04225352112676056,"distanceContribution":0.46153846153846156,"classificationContribution":0.1,"expiryContribution":0.075,"utilizationContribution":0.006338028169014084,"total":0.6428764897074756,"classificationMissing":true,"expiryUnknown":false},
+     "locationVersion":1,"freeVolumeDm3":142.000,"freeWeightKg":118.200,"remainingVolumeDm3":136.000,"remainingWeightKg":115.200}
+  ]
+}
+
+Comparison:
+Rank | B1 (receiving m) | B2 (picking m) | W1 (picking m; weighted score)
+1 | ST-01 (10) | ST-01 (5) | ST-01 (5; 0.6890625)
+2 | ST-02 (12) | DF-01 (5) | DF-01 (5; 0.6840000)
+3 | DR-05 (13) | ST-02 (7) | ST-02 (7; 0.6696795)
+4 | DR-06 (15) | DF-03 (9) | DF-03 (9; 0.6594577)
+5 | DR-07 (17) | DF-04 (11) | DF-04 (11; 0.6428765)
+
+Observed checks:
+- HTTP 200 for all three recommendation requests: PASS.
+- All responses refer to the same batch, report 36 feasible locations, and return five distinct candidates: PASS.
+- B1 orders candidates by receiving distance; the UI explicitly labels this distance as receiving distance. ST-01 is 10 m from receiving, compared with its 5 m picking distance in B2/W1: PASS (DEF-002 manual regression evidence).
+- B2 correctly falls back to picking-distance ranking when ABC classification is missing; the two 5 m candidates are ordered by location ID, 1 then 13. The UI explicitly reports no ABC class: PASS for fallback.
+- W1 is sorted in descending weighted score; factor contributions sum to totals within floating-point tolerance, and neutral classification is indicated: PASS.
+- Score breakdown is null for both baselines and populated for W1: PASS.
+- All 15 returned entries have nonnegative remaining capacity and correctly subtract 6 dm3 and 3 kg: PASS.
+- Explanation text is consistent with the requested strategy.
+
+Scope and limitations:
+The three observed feasibleCount values match; this does not independently prove equality of the complete feasible sets, because only the top five candidates per strategy were requested.
+Capacity arithmetic is verified; dimensions and compatibility filtering are not independently re-tested by these responses.
+The product lacked ABC/XYZ classification. The B2 classified-product target-tier branch was not exercised in this manual run.
+The B2 and W1 top-five orders coincide in this dataset; this is not evidence that the weighted method is more effective.
+W1 HTTP response is fully captured; a separate W1 UI screenshot was not supplied in M03.
+Commit SHA linkage awaits confirmation. A live Swagger-origin check is separate from this UI/API scenario.
+
+Result: PASS for the observed M03 functional/API scenario and DEF-002 manual regression. Limitations as stated.

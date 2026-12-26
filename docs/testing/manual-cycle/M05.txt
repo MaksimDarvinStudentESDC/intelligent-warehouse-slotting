@@ -1,0 +1,101 @@
+Test ID: M05
+Test name: Successful Placement
+Date: 2026-12-26
+Branch: main (last reported)
+Last reported base commit: e91ab3609be0204f15b05d41ec22d2d95a68e2b1
+Exact test commit SHA: pending author confirmation
+Environment: Local defense environment (frontend: localhost:5174, backend: localhost:8082)
+Role: Operator (demo_operator, user ID 1)
+Warehouse ID: 1
+Product: DEMO-AX, product ID 1
+Batch ID: 49
+Batch code: QA-M02-20261226-01
+Quantity: 2; total volume: 6 dm3; total weight: 3 kg
+Strategy: weighted_score
+Selected location: ST-01 (location ID 1)
+
+Evidence source: Actual DevTools status screenshots, UI screenshots, supplied JSON bodies, and explicit author confirmation of the remaining checks.
+No passwords, JWTs or authorization headers are retained.
+
+1. Initial location state
+GET http://localhost:5174/api/warehouses/1/locations
+HTTP status: 200 OK
+ST-01 (UI screenshot):
+Capacity: 100 dm3
+Occupied volume: 36 dm3
+Free volume: 64 dm3
+
+2. Movement history before placement
+Observed response (supplied JSON):
+{
+  "content": [
+    {
+      "id": 27,
+      "warehouseId": 1,
+      "batchId": 46,
+      "batchCode": "IN-GRC-BEAN-40789767968",
+      "productId": 8,
+      "productName": "Couscous - 3 x 450 g Case",
+      "fromLocationId": null,
+      "fromLocationCode": null,
+      "toLocationId": 1,
+      "toLocationCode": "ST-01",
+      "movementType": "putaway",
+      "performedBy": 1,
+      "performedAt": "2026-12-12T15:38:08.127824Z",
+      "isOverride": false,
+      "overrideReason": null
+    }
+  ],
+  "page": 0,
+  "size": 100,
+  "totalElements": 1,
+  "totalPages": 1
+}
+The displayed response includes product ID 8, not product ID 1; therefore its count must only be compared with a later query using matching filters. The author subsequently confirmed the matching-filter checks passed.
+
+3. Fresh recommendation before confirmation
+GET http://localhost:5174/api/recommendations/batches/49?strategy=weighted_score
+HTTP status: 200 OK
+Screenshot shows batch #49, 36 feasible locations, Weighted Score strategy, ST-01 ranked first, displayed score 0.689.
+Free capacity before placement: 64 dm3 and 42 kg.
+Projected free capacity after placement: 58 dm3 and 39 kg.
+Most recent previously supplied full recommendation (M04) reported locationVersion=1.
+The actual fresh recommendation JSON was not separately supplied for M05.
+
+4. Placement confirmation
+POST http://localhost:5174/api/placements/confirm
+HTTP status: 201 Created
+Request payload: the exact captured POST payload was not supplied in chat; retain the original local payload for M07. Batch 49, location 1 and weighted_score are evidenced by the workflow screenshots. Do not treat the previously observed location version as a substitute for the original captured payload.
+Response (supplied JSON):
+{
+  "movementId": 28,
+  "batchId": 49,
+  "locationId": 1,
+  "locationCode": "ST-01",
+  "status": "placed",
+  "occupiedVolumeDm3": 42.000,
+  "occupiedWeightKg": 21.000,
+  "placedAt": "2026-12-26T16:01:38.148304Z"
+}
+UI screenshot: Placement successful; batch #49; ST-01; movement #28; status Placed.
+
+5. State after placement
+ST-01 (UI screenshot):
+Capacity: 100 dm3 (unchanged)
+Occupied volume: 42 dm3 (+6 dm3)
+Free volume: 58 dm3 (-6 dm3)
+Occupied weight: 21 kg (placement response)
+The author confirmed the remaining weight verification, PLACED status and persistence after page reload, and the absence of the batch in Awaiting putaway. Separate raw GET response objects were not supplied.
+
+6. Movement audit record
+Post-placement UI screenshot with filters warehouse 1, product DEMO-AX and location ST-01:
+Showing 1-1 of 1 movements.
+Movement ID 28; Batch ID 49; batch code QA-M02-20261226-01; product Rolled Oats - 1.25 kg Bag; type Putaway; from none; destination ST-01; no override reason; performed by 1; performed at 26.12.2026 18:01:38 local time.
+The movement ID and destination match the successful placement response.
+The author confirmed the remaining history checks under comparable filters passed. The full post-placement movement JSON was not supplied.
+
+Result:
+PASS — successful functional placement and author-confirmed follow-up checks.
+Direct evidence includes the raw placement response, before/after location screenshots, recommendation screenshot/status, pre-placement history response, and the post-placement audit row screenshot.
+Raw-evidence limitations: exact POST payload, detailed post-placement batch and location objects, and complete matching-filter post-placement history response were not attached in chat. Preserve the originals locally if available, in particular the original POST payload needed for M07. Commit SHA linkage remains pending.
