@@ -1,0 +1,272 @@
+Windows PowerShell 5.1
+(C) Корпорация Майкрософт (Microsoft Corporation). Все права защищены.
+
+PS C:\Users\darvi> cd C:\intelligent-warehouse-slotting
+PS C:\intelligent-warehouse-slotting>
+PS C:\intelligent-warehouse-slotting> $repo = (git rev-parse --show-toplevel).Trim()
+PS C:\intelligent-warehouse-slotting> $currentCommit = (git rev-parse HEAD).Trim()
+PS C:\intelligent-warehouse-slotting>
+PS C:\intelligent-warehouse-slotting> $referenceCommit = (git log -1 --diff-filter=A `
+>>     --format=%H -- docs/results/scale-large-partial.csv).Trim()
+PS C:\intelligent-warehouse-slotting>
+PS C:\intelligent-warehouse-slotting> Write-Host "Current commit: $currentCommit"
+Current commit: 51fd3cf958cdd52bd46bce640d35821da0734b77
+PS C:\intelligent-warehouse-slotting> Write-Host "Experiment reference: $referenceCommit"
+Experiment reference: 5c4477e2cb64d4bb94852ffbeb931636d1b8cc18
+PS C:\intelligent-warehouse-slotting> $evidenceDir = Join-Path $env:USERPROFILE `
+>>     ("warehouse-qa-evidence\large-" + $referenceCommit.Substring(0,8))
+PS C:\intelligent-warehouse-slotting>
+PS C:\intelligent-warehouse-slotting> $worktree = Join-Path $evidenceDir "source"
+PS C:\intelligent-warehouse-slotting> $outDir = Join-Path $evidenceDir "results"
+PS C:\intelligent-warehouse-slotting>
+PS C:\intelligent-warehouse-slotting> New-Item -ItemType Directory -Force `
+>>     -Path $evidenceDir, $outDir | Out-Null
+PS C:\intelligent-warehouse-slotting>
+PS C:\intelligent-warehouse-slotting> if (-not (Test-Path $worktree)) {
+>>     git worktree add --detach $worktree $referenceCommit
+>>
+>>     if ($LASTEXITCODE -ne 0) {
+>>         throw "Cannot create experiment worktree"
+>>     }
+>> }
+Preparing worktree (detached HEAD 5c4477e)
+HEAD is now at 5c4477e -add expirements results
+PS C:\intelligent-warehouse-slotting>
+PS C:\intelligent-warehouse-slotting> cd $worktree
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source>
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source> git rev-parse HEAD
+5c4477e2cb64d4bb94852ffbeb931636d1b8cc18
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source> $env:JAVA_HOME = "C:\Program Files\Java\jdk-25"
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source> $env:Path = "$env:JAVA_HOME\bin;$env:Path"
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source>
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source> java -version
+java version "25.0.1" 2025-10-21 LTS
+Java(TM) SE Runtime Environment (build 25.0.1+8-LTS-27)
+Java HotSpot(TM) 64-Bit Server VM (build 25.0.1+8-LTS-27, mixed mode, sharing)
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source> mvn -v
+Apache Maven 3.9.15 (98b2cdbfdb5f1ac8781f537ea9acccaed7922349)
+Maven home: C:\Program Files\Apache\Maven\apache-maven-3.9.15
+Java version: 25.0.1, vendor: Oracle Corporation, runtime: C:\Program Files\Java\jdk-25
+Default locale: ru_RU, platform encoding: UTF-8
+OS name: "windows 11", version: "10.0", arch: "amd64", family: "windows"
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source> mvn -B -ntp -f backend/pom.xml `
+>>     -DskipTests clean compile dependency:build-classpath `
+>>     "-Dmdep.outputFile=target/stage5-classpath.txt"
+[INFO] Scanning for projects...
+[INFO]
+[INFO] ------------------< com.warehouse:warehouse-slotting >------------------
+[INFO] Building warehouse-slotting 0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]
+[INFO] --- clean:3.4.1:clean (default-clean) @ warehouse-slotting ---
+[INFO]
+[INFO] --- jacoco:0.8.14:prepare-agent (jacoco-prepare-agent) @ warehouse-slotting ---
+[INFO] argLine set to -javaagent:C:\\Users\\darvi\\.m2\\repository\\org\\jacoco\\org.jacoco.agent\\0.8.14\\org.jacoco.agent-0.8.14-runtime.jar=destfile=C:\\Users\\darvi\\warehouse-qa-evidence\\large-5c4477e2\\source\\backend\\target\\jacoco.exec
+[INFO]
+[INFO] --- resources:3.3.1:resources (default-resources) @ warehouse-slotting ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 10 resources from src\main\resources to target\classes
+[INFO]
+[INFO] --- compiler:3.14.1:compile (default-compile) @ warehouse-slotting ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 120 source files with javac [debug parameters release 25] to target\classes
+[INFO]
+[INFO] --- dependency:3.8.1:build-classpath (default-cli) @ warehouse-slotting ---
+[INFO] Wrote classpath file 'C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source\backend\target\stage5-classpath.txt'.
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  20.879 s
+[INFO] Finished at: 2026-12-26T21:19:54+02:00
+[INFO] ------------------------------------------------------------------------
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source>
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source> if ($LASTEXITCODE -ne 0) {
+>>     throw "Maven build failed"
+>> }
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source> $deps = (Get-Content `
+>>     ".\backend\target\stage5-classpath.txt" -Raw).Trim()
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source>
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source> $cp = ".\backend\target\classes;$deps"
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source>
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source> Test-Path ".\docs\stage5\Stage5Diagnostics.java"
+True
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source> Copy-Item ".\docs\results\scale-large-partial.csv" `
+>>     "$outDir\large-401.csv"
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source> @(
+>>     "Experiment: Stage 5 LARGE"
+>>     "Reference commit: $referenceCommit"
+>>     "Project commit at start: $currentCommit"
+>>     "Started: $(Get-Date -Format o)"
+>>     "Seeds: 402-409"
+>>     "Strategies: B1, B2, W1"
+>>     "Scale: LARGE"
+>>     "Heap: -Xmx1g"
+>> ) | Set-Content "$outDir\run-metadata.txt" -Encoding UTF8
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source>
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source> Get-Content "$outDir\large-401.csv"
+type,seed,hash,strategy,kpi1,kpi2,kpi3,kpi4,si1,si2,accepted,rejected,rejected_volume,short_life_count,checkpoints,capped_checkpoints,kpi2b,kpi1b,weighted_pick_distance,represented_picks,kpi1b_final,weighted_pick_distance_final,relocation_distance_m,short_life_initially_fast,short_life_finally_fast,scale,relocation_cap,elapsed_ms,arrivals
+S1,401,46075f348521f8150f55ee654fdde11e0c63d15a548f192e957e275b38707ffe,B1,86.5614,1000,69.99970952341974,0,99.61977186311788,100.0,10000,0,0,1052,100,100,1845.32,50.126956074088625,3.967087405268233E7,791408,46.89403546820314,3.7112314821819715E7,35881,179,1048,LARGE,10,323869,10000
+S1,401,46075f348521f8150f55ee654fdde11e0c63d15a548f192e957e275b38707ffe,B2,85.2218,667,69.99970952341974,0,100.0,100.0,10000,0,0,1052,100,28,12.05,29.239725811268876,2.314055292484468E7,791408,28.936056468499757,2.2900226577622455E7,16271,488,1052,LARGE,10,33835,10000
+S1,401,46075f348521f8150f55ee654fdde11e0c63d15a548f192e957e275b38707ffe,W1,81.8924,175,69.99970952341974,0,62.73764258555133,100.0,10000,0,0,1052,100,13,4.49,32.30289819894459,2.5564772057830337E7,791408,32.295251324618754,2.555872026031388E7,4654,638,660,LARGE,10,185570,10000
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source> $expectedHeader = Get-Content `
+>>     "$outDir\large-401.csv" -TotalCount 1
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source>
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source> function Test-LargeResult {
+>>     param(
+>>         [string]$Path,
+>>         [int]$Seed
+>>     )
+>>
+>>     $lines = @(Get-Content -LiteralPath $Path)
+>>
+>>     if ($lines.Count -ne 4) {
+>>         throw "Expected header and 3 result rows: $Path"
+>>     }
+>>
+>>     if ($lines[0] -cne $expectedHeader) {
+>>         throw "Unexpected CSV header: $Path"
+>>     }
+>>
+>>     $rows = @(Import-Csv -LiteralPath $Path)
+>>
+>>     if ($Seed -le 403) {
+>>         $scenario = "S1"
+>>     } elseif ($Seed -le 406) {
+>>         $scenario = "S2"
+>>     } else {
+>>         $scenario = "S3"
+>>     }
+>>
+>>     $strategies = ($rows.strategy |
+>>         Sort-Object -Unique) -join ","
+>>
+>>     if ($strategies -ne "B1,B2,W1") {
+>>         throw "Incorrect strategies: $Path"
+>>     }
+>>
+>>     $hashes = @($rows.hash | Sort-Object -Unique)
+>>
+>>     if ($hashes.Count -ne 1 -or
+>>         $hashes[0] -notmatch '^[0-9a-fA-F]{64}$') {
+>>         throw "Dataset hash mismatch: $Path"
+>>     }
+>>
+>>     foreach ($row in $rows) {
+>>         if ([int]$row.seed -ne $Seed -or
+>>             $row.type -ne $scenario -or
+>>             $row.scale -ne "LARGE" -or
+>>             [int]$row.relocation_cap -ne 10 -or
+>>             [int]$row.arrivals -ne 10000) {
+>>             throw "Incorrect experiment parameters: $Path"
+>>         }
+>>
+>>         if (([int]$row.accepted + [int]$row.rejected) `
+>>             -ne [int]$row.arrivals) {
+>>             throw "Arrival count mismatch: $Path"
+>>         }
+>>     }
+>>
+>>     Write-Host "Seed $Seed verified" -ForegroundColor Green
+>> }
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source> foreach ($seed in 402..409) {
+>>
+>>     $csv = Join-Path $outDir "large-$seed.csv"
+>>     $temp = Join-Path $outDir "large-$seed.tmp"
+>>     $errors = Join-Path $outDir "large-$seed.stderr.log"
+>>
+>>     if (Test-Path $csv) {
+>>         Test-LargeResult -Path $csv -Seed $seed
+>>         Write-Host "Skipping completed seed $seed"
+>>         continue
+>>     }
+>>
+>>     Write-Host "`n=== Running LARGE seed $seed ===" `
+>>         -ForegroundColor Cyan
+>>
+>>     java -Xmx1g -cp $cp `
+>>         ".\docs\stage5\Stage5Diagnostics.java" `
+>>         SCALE LARGE $seed 2> $errors |
+>>         ForEach-Object {
+>>             Write-Host $_
+>>             $_
+>>         } |
+>>         Set-Content -LiteralPath $temp -Encoding Ascii
+>>
+>>     if ($LASTEXITCODE -ne 0) {
+>>         throw "Simulation failed for seed $seed. Check $errors"
+>>     }
+>>
+>>     Test-LargeResult -Path $temp -Seed $seed
+>>
+>>     Move-Item -LiteralPath $temp -Destination $csv
+>>
+>>     Write-Host "Seed $seed completed" `
+>>         -ForegroundColor Green
+>> }
+
+=== Running LARGE seed 402 ===
+type,seed,hash,strategy,kpi1,kpi2,kpi3,kpi4,si1,si2,accepted,rejected,rejected_volume,short_life_count,checkpoints,capped_checkpoints,kpi2b,kpi1b,weighted_pick_distance,represented_picks,kpi1b_final,weighted_pick_distance_final,relocation_distance_m,short_life_initially_fast,short_life_finally_fast,scale,relocation_cap,elapsed_ms,arrivals
+S1,402,6728c4018c3b1741d55b9f0d73e3dc24e3442d451cf0b778600d8cba8c782016,B1,85.8768,1000,69.9990979015423,0,99.9071494893222,100.0,10000,0,0,1077,100,100,1985.88,50.18133982059433,3.916111614527325E7,780392,46.757839181543595,3.648944363456317E7,35377,151,1076,LARGE,10,499792,10000
+S1,402,6728c4018c3b1741d55b9f0d73e3dc24e3442d451cf0b778600d8cba8c782016,B2,86.284,632,69.9990979015423,0,98.8857938718663,100.0,10000,0,0,1077,100,26,10.59,29.32036755070276,2.2881380273628026E7,780392,29.028271431060325,2.265343079862803E7,15400,507,1065,LARGE,10,52811,10000
+S1,402,6728c4018c3b1741d55b9f0d73e3dc24e3442d451cf0b778600d8cba8c782016,W1,81.5294,178,69.9990979015423,0,64.34540389972145,100.0,10000,0,0,1077,100,8,3.58,32.1127420618442,2.5060527003126718E7,780392,32.105024607396864,2.505450436341565E7,4390,653,693,LARGE,10,339029,10000
+Seed 402 verified
+Seed 402 completed
+
+=== Running LARGE seed 403 ===
+type,seed,hash,strategy,kpi1,kpi2,kpi3,kpi4,si1,si2,accepted,rejected,rejected_volume,short_life_count,checkpoints,capped_checkpoints,kpi2b,kpi1b,weighted_pick_distance,represented_picks,kpi1b_final,weighted_pick_distance_final,relocation_distance_m,short_life_initially_fast,short_life_finally_fast,scale,relocation_cap,elapsed_ms,arrivals
+S1,403,c0414aaeeb4bf03a9472690ebdd67698426a368a1c539f59dc3b6a22a055bbb3,B1,86.5988,1000,69.9997516166798,0,100.0,100.0,10000,0,0,1093,100,100,1978.3,50.00853648425221,3.872080966317274E7,774284,46.889846740996724,3.6306058094005905E7,35788,151,1093,LARGE,10,632865,10000
+S1,403,c0414aaeeb4bf03a9472690ebdd67698426a368a1c539f59dc3b6a22a055bbb3,B2,86.352,679,69.9997516166798,0,99.81701738334858,100.0,10000,0,0,1093,100,41,13.99,29.6757936289227,2.2977492194176786E7,774284,29.35595143554517,2.2729843501319654E7,15459,513,1091,LARGE,10,62150,10000
+S1,403,c0414aaeeb4bf03a9472690ebdd67698426a368a1c539f59dc3b6a22a055bbb3,W1,82.2086,155,69.9997516166798,0,60.29277218664227,100.0,10000,0,0,1093,100,10,4.24,32.60218395929663,2.524334940474003E7,774284,32.58699522468668,2.52315890105513E7,4027,628,659,LARGE,10,359505,10000
+Seed 403 verified
+Seed 403 completed
+
+=== Running LARGE seed 404 ===
+type,seed,hash,strategy,kpi1,kpi2,kpi3,kpi4,si1,si2,accepted,rejected,rejected_volume,short_life_count,checkpoints,capped_checkpoints,kpi2b,kpi1b,weighted_pick_distance,represented_picks,kpi1b_final,weighted_pick_distance_final,relocation_distance_m,short_life_initially_fast,short_life_finally_fast,scale,relocation_cap,elapsed_ms,arrivals
+S2,404,d4f4ea32d8504f792e1a95a4b517e7488be8b8487cef7f0ee7827a2db8b2d54d,B1,95.0186,1000,94.99922967106141,0,97.2639011473963,100.0,10000,0,0,1133,100,100,2081.87,50.34055302036922,3.961705875652319E7,786981,47.020378263760804,3.7004144306392744E7,32321,131,1102,LARGE,10,590405,10000
+S2,404,d4f4ea32d8504f792e1a95a4b517e7488be8b8487cef7f0ee7827a2db8b2d54d,B2,90.1832,429,94.99922967106141,0,49.16151809355693,100.0,10000,0,0,1133,100,29,25.95,35.64079931109952,2.8048631882648412E7,786981,35.50995151910648,2.7945657156457935E7,12039,247,557,LARGE,10,587432,10000
+S2,404,d4f4ea32d8504f792e1a95a4b517e7488be8b8487cef7f0ee7827a2db8b2d54d,W1,89.273,175,94.99922967106141,0,27.62577228596646,100.0,10000,0,0,1133,100,16,14.42,38.4005327103729,3.0220489632941976E7,786981,38.38072146564168,3.020489855975215E7,5709,259,313,LARGE,10,996307,10000
+Seed 404 verified
+Seed 404 completed
+
+=== Running LARGE seed 405 ===
+type,seed,hash,strategy,kpi1,kpi2,kpi3,kpi4,si1,si2,accepted,rejected,rejected_volume,short_life_count,checkpoints,capped_checkpoints,kpi2b,kpi1b,weighted_pick_distance,represented_picks,kpi1b_final,weighted_pick_distance_final,relocation_distance_m,short_life_initially_fast,short_life_finally_fast,scale,relocation_cap,elapsed_ms,arrivals
+S2,405,f11620a4bccab7a403e8f71bc64131e982430b4516486e73bf80cfcc2b260b67,B1,94.9366,977,94.99903026423193,0,94.14414414414415,100.0,10000,0,0,1110,100,97,1885.9,49.93583329845436,3.8201911189983554E7,765020,47.60568236815684,3.641929912528735E7,30575,122,1045,LARGE,10,640833,10000
+S2,405,f11620a4bccab7a403e8f71bc64131e982430b4516486e73bf80cfcc2b260b67,B2,90.4042,444,94.99903026423193,0,50.630630630630634,100.0,10000,0,0,1110,100,40,30.07,36.33333410206517,2.77957272547619E7,765020,36.20281025955125,2.7695873904761896E7,11446,253,562,LARGE,10,518800,10000
+S2,405,f11620a4bccab7a403e8f71bc64131e982430b4516486e73bf80cfcc2b260b67,W1,89.5582,213,94.99903026423193,0,30.63063063063063,100.0,10000,0,0,1110,100,19,13.63,38.902052205488765,2.9760847978243016E7,765020,38.89025992119119,2.9751826644909684E7,5894,288,340,LARGE,10,1190734,10000
+Seed 405 verified
+Seed 405 completed
+
+=== Running LARGE seed 406 ===
+type,seed,hash,strategy,kpi1,kpi2,kpi3,kpi4,si1,si2,accepted,rejected,rejected_volume,short_life_count,checkpoints,capped_checkpoints,kpi2b,kpi1b,weighted_pick_distance,represented_picks,kpi1b_final,weighted_pick_distance_final,relocation_distance_m,short_life_initially_fast,short_life_finally_fast,scale,relocation_cap,elapsed_ms,arrivals
+S2,406,27e63fcd7f0a74d783033fc5387b13c436947c395a98a228f2b8fe8b7af678ba,B1,93.0998,1000,94.99997582344453,0,95.74652777777777,100.0,10000,0,0,1152,100,100,1163.02,50.106631961559174,3.867124630866018E7,771779,46.743937359972236,3.607598923174201E7,33826,138,1103,LARGE,10,530789,10000
+S2,406,27e63fcd7f0a74d783033fc5387b13c436947c395a98a228f2b8fe8b7af678ba,B2,92.6926,541,94.99997582344453,0,54.6875,100.0,10000,0,0,1152,100,53,46.64,34.04103946854216,2.6272159399992E7,771779,33.86315327840147,2.6134870574051406E7,15049,203,630,LARGE,10,450600,10000
+S2,406,27e63fcd7f0a74d783033fc5387b13c436947c395a98a228f2b8fe8b7af678ba,W1,87.4756,158,94.99997582344453,0,25.95486111111111,100.0,10000,0,0,1152,100,15,13.66,38.4351759191016,2.966346163566832E7,771779,38.43325956739989,2.966198263566832E7,5146,264,299,LARGE,10,850456,10000
+Seed 406 verified
+Seed 406 completed
+
+=== Running LARGE seed 407 ===
+type,seed,hash,strategy,kpi1,kpi2,kpi3,kpi4,si1,si2,accepted,rejected,rejected_volume,short_life_count,checkpoints,capped_checkpoints,kpi2b,kpi1b,weighted_pick_distance,represented_picks,kpi1b_final,weighted_pick_distance_final,relocation_distance_m,short_life_initially_fast,short_life_finally_fast,scale,relocation_cap,elapsed_ms,arrivals
+S3,407,a798af405d419184e387d1c8b74fac515de0a349753b22e7ac0c4002c7428c61,B1,84.7308,1000,69.99925428220507,0,36.756627657033675,100.0,10000,0,0,4187,100,100,2791.66,49.92290046880397,3.865784790091882E7,774351,46.35306692573966,3.589354372701343E7,36078,539,1539,LARGE,10,800641,10000
+S3,407,a798af405d419184e387d1c8b74fac515de0a349753b22e7ac0c4002c7428c61,B2,85.0702,1000,69.99925428220507,0,69.88297110102698,100.0,10000,0,0,4187,100,100,689.29,29.278560912378286,2.267188292106104E7,774351,28.768975785761356,2.227728516868009E7,23575,1926,2926,LARGE,10,225956,10000
+S3,407,a798af405d419184e387d1c8b74fac515de0a349753b22e7ac0c4002c7428c61,W1,82.841,192,69.99925428220507,0,52.615237640315264,100.0,10000,0,0,4187,100,15,7.25,33.54081834128716,2.597236622339405E7,774351,33.52831139186506,2.5962681454602104E7,5171,2083,2203,LARGE,10,559208,10000
+Seed 407 verified
+Seed 407 completed
+
+=== Running LARGE seed 408 ===
+type,seed,hash,strategy,kpi1,kpi2,kpi3,kpi4,si1,si2,accepted,rejected,rejected_volume,short_life_count,checkpoints,capped_checkpoints,kpi2b,kpi1b,weighted_pick_distance,represented_picks,kpi1b_final,weighted_pick_distance_final,relocation_distance_m,short_life_initially_fast,short_life_finally_fast,scale,relocation_cap,elapsed_ms,arrivals
+S3,408,bf72d25e49bffbe11e204fcab72b95f57686f65fceb92c6845a4e61d4a562621,B1,87.247,1000,69.99756064592525,0,41.44144144144144,100.0,10000,0,0,4218,100,100,2629.68,49.87585075380471,3.911892651832864E7,784326,46.22325808016875,3.625410311698643E7,37918,748,1748,LARGE,10,735252,10000
+S3,408,bf72d25e49bffbe11e204fcab72b95f57686f65fceb92c6845a4e61d4a562621,B2,85.9024,1000,69.99756064592525,0,72.2380275011854,100.0,10000,0,0,4218,100,100,653.09,28.196736160962242,2.2115433286182873E7,784326,27.66482668284559,2.169824285284955E7,23879,2047,3047,LARGE,10,214258,10000
+S3,408,bf72d25e49bffbe11e204fcab72b95f57686f65fceb92c6845a4e61d4a562621,W1,81.3152,207,69.99756064592525,0,58.08440018966335,100.0,10000,0,0,4218,100,17,8.43,32.42138219654263,2.5428933012685496E7,784326,32.40667661334378,2.541739904143747E7,5339,2304,2450,LARGE,10,453264,10000
+Seed 408 verified
+Seed 408 completed
+
+=== Running LARGE seed 409 ===
+type,seed,hash,strategy,kpi1,kpi2,kpi3,kpi4,si1,si2,accepted,rejected,rejected_volume,short_life_count,checkpoints,capped_checkpoints,kpi2b,kpi1b,weighted_pick_distance,represented_picks,kpi1b_final,weighted_pick_distance_final,relocation_distance_m,short_life_initially_fast,short_life_finally_fast,scale,relocation_cap,elapsed_ms,arrivals
+S3,409,91386407148354550c407f00b7a717ce40b5f7069b376cdd9263b8278f39ab89,B1,86.5344,1000,69.99994356642918,0,42.76908487434803,100.0,10000,0,0,4218,100,100,2059.94,50.22111307951068,3.916649188956187E7,779881,46.673271584330266,3.639959771645907E7,38199,804,1804,LARGE,10,510851,10000
+S3,409,91386407148354550c407f00b7a717ce40b5f7069b376cdd9263b8278f39ab89,B2,90.8768,1000,69.99994356642918,0,51.446183025130395,100.0,10000,0,0,4218,100,100,1093.63,27.363792484103115,2.134050184629482E7,779881,26.892268613727033,2.097276933874205E7,26145,1170,2170,LARGE,10,318010,10000
+S3,409,91386407148354550c407f00b7a717ce40b5f7069b376cdd9263b8278f39ab89,W1,83.1144,171,69.99994356642918,0,55.049786628734,100.0,10000,0,0,4218,100,12,5.94,32.911590626735425,2.566712420956905E7,779881,32.89571066888174,2.565473973215816E7,4948,2208,2322,LARGE,10,438300,10000
+Seed 409 verified
+Seed 409 completed
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source>
+PS C:\Users\darvi\warehouse-qa-evidence\large-5c4477e2\source>

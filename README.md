@@ -65,7 +65,7 @@ This is a decision-support prototype, not a complete production WMS. See the [su
 
 [Submission checklist](docs/submission.md) · [Backend test evidence](docs/testing/evidence/p0-backend/README.md) · [Access by role](docs/rbac.md)
 
-The receiving flow supports registration, editing of pending batches, ranked recommendations and placement with an override reason. MEDIUM validation covered 30 inputs and three strategies. W1 reduced mean putaway distance and relocation count in all three scenarios. Utilization was unchanged. Short-life accessibility lagged both baselines in S1 and S2. The BA experiment outcome is **Partially achieved**. LARGE has one completed comparison out of nine.
+The receiving flow supports registration, editing of pending batches, ranked recommendations and placement with an override reason. MEDIUM validation covered 30 inputs and three strategies. W1 reduced mean putaway distance and relocation count in all three scenarios. Utilization was unchanged. Short-life accessibility lagged both baselines in S1 and S2. The BA experiment outcome is **Partially achieved**. The exploratory LARGE follow-up is complete (nine paired datasets, 27 strategy runs); see the [scale comparison](docs/experiment/scale-comparison.md) for SMALL, MEDIUM and LARGE results and limitations.
 
 
 ## Choose a launch mode
@@ -226,7 +226,7 @@ For Vite `ECONNREFUSED` / HTTP 500, check `Test-NetConnection localhost -Port 80
 
 From `frontend/`: `npm run lint`, `npm run format:check`, `npm run build`, `npm run test`. To apply formatting use `npm run format`. From `backend/`: `mvn clean verify`.
 
-Latest post-polish verification (24–25 December 2026, application revision `992fe813e854317d9a45f60483477c39ce58d420` on main): local Maven verification passed (391 tests, zero failures, errors or skips; BUILD SUCCESS; 6 min 50 s). Local JaCoCo aggregate: 92.07% line, 81.57% branch coverage; Maven line gate 80%. Vitest: 115/115 in 18 files; Playwright: 26/26; ESLint: zero errors and three existing warnings; production build succeeded. GitHub Actions succeeded (3 min 12 s, six artifacts), and AWS CodePipeline Source and Deploy stages succeeded for the same application SHA. Manual sorting and compatibility autocomplete checks passed. See the [post-polish release evidence](docs/testing/evidence/ui-polish/README.md).
+Latest post-polish verification (24 December 2026): the author confirmed the full Maven verification passed; the author confirmed that the 80% JaCoCo line gate passed (exact percentage not supplied); 115 Vitest tests (18 files), 26 Playwright executions, zero ESLint errors and three existing warnings; production build succeeded. the author confirmed a successful GitHub Actions run; the author also confirmed successful CI/CD and manual UI checks for sorting and autocomplete. The author confirmed that the final changes were pushed to main; the exact post-polish SHA was not supplied in the review inputs. See [post-polish release evidence](docs/testing/evidence/ui-polish/README.md).
 
 The earlier 24 December run at 3ed9ab23c0b454b9cfce4c50f3b0754f602eb875 remains documented in the [original release evidence](docs/testing/evidence/final-release/README.md) (382 backend tests, 91.95% line coverage, 82 Vitest tests and CI #55). These historical figures do not describe the later application revision. Local Playwright uses port 4175 independently of the development server.
 
