@@ -1,5 +1,0 @@
-defect_id,suite,test_case,result_in_preserved_xml,source_path,run_sha
-PERF-01,com.warehouse.slotting.service.HardConstraintsServiceTest,bulkRejectsConflictingLocationWithOneQuery,PASS,backend/target/surefire-reports/TEST-com.warehouse.slotting.service.HardConstraintsServiceTest.xml,unknown
-DEF-002,com.warehouse.slotting.service.NearestFeasibleStrategyTest,ranksByReceivingDistanceAndIgnoresOutboundDistances,PASS,backend/target/surefire-reports/TEST-com.warehouse.slotting.service.NearestFeasibleStrategyTest.xml,unknown
-DEF-003,com.warehouse.slotting.service.RecommendationServiceTest,omittedTopNUsesConfiguredLimitForAllStrategies,PASS,backend/target/surefire-reports/TEST-com.warehouse.slotting.service.RecommendationServiceTest.xml,unknown
-DEF-003,com.warehouse.slotting.service.RecommendationServiceTest,explicitTopNBypassesConfiguration,PASS,backend/target/surefire-reports/TEST-com.warehouse.slotting.service.RecommendationServiceTest.xml,unknown
