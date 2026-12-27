@@ -1,0 +1,66 @@
+# Isolated exercise only. No production container names, volume names, or .env.
+services:
+  postgres:
+    image: ${DRILL_REGISTRY}-postgres:${DRILL_SHA}
+    environment:
+      POSTGRES_DB: warehouse_rollback_drill
+      POSTGRES_USER: rollback_admin
+      POSTGRES_PASSWORD: ${DRILL_ADMIN_PASSWORD:?Required}
+      DB_APP_USERNAME: warehouse_app
+      DB_APP_PASSWORD: ${DRILL_APP_PASSWORD:?Required}
+      DB_MIGRATOR_USERNAME: warehouse_migrator
+      DB_MIGRATOR_PASSWORD: ${DRILL_MIGRATOR_PASSWORD:?Required}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U rollback_admin -d warehouse_rollback_drill"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+  backend:
+    image: ${DRILL_REGISTRY}-backend:${DRILL_SHA}
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://postgres:5432/warehouse_rollback_drill
+      DB_APP_USERNAME: warehouse_app
+      DB_APP_PASSWORD: ${DRILL_APP_PASSWORD:?Required}
+      DB_MIGRATOR_USERNAME: warehouse_migrator
+      DB_MIGRATOR_PASSWORD: ${DRILL_MIGRATOR_PASSWORD:?Required}
+      JWT_SECRET: ${DRILL_JWT_SECRET:?Required}
+      WAREHOUSE_MANAGEMENT_PORT: "9091"
+      WAREHOUSE_TRACING_ENABLED: "false"
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=50.0"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [backend, frontend]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "3", "http://127.0.0.1:8080/openapi.yaml"]
+      interval: 5s
+      timeout: 4s
+      start_period: 30s
+      retries: 18
+    mem_limit: 768m
+    stop_grace_period: 40s
+  frontend:
+    image: ${DRILL_REGISTRY}-frontend:${DRILL_SHA}
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5186:8080"
+    networks: [frontend]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 8
+    mem_limit: 128m
+volumes:
+  pgdata:
+networks:
+  frontend:
+  backend:
+    internal: true
